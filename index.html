@@ -160,7 +160,7 @@ footer{margin-top:8px;font-size:13px;color:var(--muted)}
 </div>
 
 <script>
-const ALLTABS=[["overview","지금 할 일"],["talents","특성"],["skills","스킬"],["dungeons","던전 퀘스트"],["allq","선행 퀘스트 정리"],["macros","매크로"],["items","던전 아이템"]];
+const ALLTABS=[["overview","지금 할 일"],["talents","특성"],["skills","스킬"],["dungeons","던전 퀘스트"],["allq","인던 퀘스트"],["macros","매크로"],["items","던전 아이템"]];
 let TABS=ALLTABS;
 let SHARED=null;let DQ=null;let MC=null;
 const S={classes:null,cls:'druid',data:null,level:10,tab:'overview',build:'tank',
@@ -342,23 +342,34 @@ function items(){return itemsToolbar()}
 
 function allq(){
   const ds=DQ.dungeons,sel=ds.find(d=>d.id===S.o.dq)||ds[0];
-  const q=S.o.dqq.trim().toLowerCase();
+  const q=S.o.dqq.trim().toLowerCase(),mode=S.o.dqm||'in';
   const list=S.o.dq==='all'?ds:[sel];
+  const lv=r=>{const m=String(r[1]).match(/\d+/);return m?+m[0]:999};
   const card=r=>`<div class="card" style="margin-top:8px"><div class="row"><strong>${esc(r[0])}</strong><span class="chip">Lv ${esc(r[1])}</span></div>
     <div class="meta"><b>받는 곳</b> ${esc(r[2])}</div>
     <div class="meta"><b>선행</b> ${/^(없음|-)/.test(r[3])?esc(r[3]):'<span class="chip warn">'+esc(r[3])+'</span>'}</div>
     <div class="meta"><b>목표</b> ${esc(r[4])}</div>
     <div class="meta"><b>완료</b> ${esc(r[5])}</div>
     ${r[6]?`<div class="meta muted">${esc(r[6])}</div>`:''}</div>`;
-  const body=list.map(d=>{const qs=d.q.filter(r=>!q||r.join(' ').toLowerCase().includes(q));
-    return qs.length?`<h3 style="margin:18px 0 4px">${esc(d.name)} <span class="chip">${qs.length}개</span></h3>${qs.map(card).join('')}`:''}).join('')||'<div class="empty">검색 결과가 없습니다.</div>';
-  return `<div class="banner">영어 원문 이름 기준입니다. 한글 이름·좌표는 wowf 접속이 막혀 아직 못 채웠습니다. 선행 조건은 외부 가이드(warcraft.wiki.gg, WarcraftTavern 등) 기준이라 게임 내 실제와 다를 수 있으니, 빨간 선행 표시가 있는 퀘스트가 안 받아지면 선행 체인을 끝까지 했는지 먼저 확인하세요. 죽음의 폐광은 직접 확인한 내용(복면 퀘 = 데피아즈단 7단계 후)을 반영했습니다.</div>
-  <div class="row" style="margin:12px 0"><select id="dqsel" aria-label="던전 선택">${ds.map(d=>`<option value="${d.id}" ${d.id===S.o.dq?'selected':''}>${esc(d.name)} (${d.q.length})</option>`).join('')}<option value="all" ${S.o.dq==='all'?'selected':''}>전체 보기</option></select>
+  const mini=r=>`<li><b>${esc(r[0])}</b> <span class="muted">Lv ${esc(r[1])} · ${esc(r[2])} · 선행: ${esc(r[3])} · ${esc(r[4])}</span></li>`;
+  const hit=r=>!q||r.join(' ').toLowerCase().includes(q);
+  const body=list.map(d=>{
+    const all=d.q.filter(hit).slice().sort((a,b)=>lv(a)-lv(b));
+    const ins=all.filter(r=>r[7]==='in'),outs=all.filter(r=>r[7]==='out'),unk=all.filter(r=>r[7]==='unk');
+    const main=mode==='in'?ins:mode==='out'?outs:all;
+    if(!all.length)return '';
+    const fold=(t,arr)=>arr.length?`<details style="margin-top:10px"><summary style="cursor:pointer;padding:8px 0"><b>${t}</b> <span class="chip">${arr.length}개</span></summary><ul style="margin:4px 0 0;padding-left:18px;line-height:1.6">${arr.map(mini).join('')}</ul></details>`:'';
+    return `<h3 style="margin:18px 0 4px">${esc(d.name)} <span class="chip ok">인던 ${ins.length}</span> <span class="chip">밖 ${outs.length}</span>${unk.length?` <span class="chip warn">확인 필요 ${unk.length}</span>`:''}</h3>
+      ${main.map(card).join('')||'<div class="empty">이 구분에 해당하는 퀘스트가 없습니다.</div>'}
+      ${mode==='in'?fold('밖에서 먼저 해야 하는 선행·연계 단계',outs)+fold('던전 안/밖 구분이 확인되지 않은 퀘스트',unk):''}`}).join('')||'<div class="empty">검색 결과가 없습니다.</div>';
+  const seg=(v,t)=>`<button type="button" data-dqm="${v}" aria-pressed="${mode===v}">${t}</button>`;
+  return `<div class="banner">던전 안에서 목표를 완료하는 퀘스트만 먼저 보여줍니다. 밖에서 해야 하는 선행 단계는 접힌 목록에 모았습니다. 영어 원문 이름 기준이며 한글명·좌표는 아직 없습니다. 선행 조건은 외부 가이드 기준이라 게임 내 실제와 다를 수 있습니다. 죽음의 폐광은 직접 확인한 내용(복면 퀘 = 데피아즈단 7단계 후)을 반영했습니다.</div>
+  <div class="row" style="margin:12px 0"><div class="seg">${seg('in','인던 퀘스트')}${seg('out','밖 단계')}${seg('all','전체')}</div></div>
+  <div class="row" style="margin:12px 0"><select id="dqsel" aria-label="던전 선택">${ds.map(d=>`<option value="${d.id}" ${d.id===S.o.dq?'selected':''}>${esc(d.name)}</option>`).join('')}<option value="all" ${S.o.dq==='all'?'selected':''}>전체 보기</option></select>
   <input id="dqq" type="search" placeholder="퀘스트·NPC 검색" value="${esc(S.o.dqq)}" style="flex:1;min-width:140px"></div>
-  ${S.o.dq==='deadmines'||S.o.dq==='all'?'':''}${body}
+  ${body}
   <h3 style="margin:22px 0 4px">새로 추가된 던전 선행 메모</h3>${DQ.newnotes.map(n=>`<div class="card" style="margin-top:8px"><strong>${esc(n[0])}</strong><div class="meta">${esc(n[1])}</div></div>`).join('')}`;
 }
-
 function macros(){
   const mine=(MC.classes[S.cls]||[]),cn=D().name;
   const card=(r,k)=>`<div class="card" style="margin-top:10px"><div class="row"><strong>${esc(r.t)}</strong><span class="chip">${esc(r.s)}</span><button type="button" class="btn" data-copy="${k}" style="margin-left:auto">복사</button></div>
@@ -379,11 +390,12 @@ function render(){
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-tab],[data-cls],[data-build],[data-sb]');if(!t)return;
+  const t=e.target.closest('[data-tab],[data-cls],[data-build],[data-sb],[data-dqm]');if(!t)return;
   if(t.dataset.tab){S.tab=t.dataset.tab;history.replaceState(null,'','#'+S.tab);render();window.scrollTo({top:0})}
   else if(t.dataset.cls&&!t.disabled){selectClass(t.dataset.cls)}
   else if(t.dataset.build){S.build=t.dataset.build;render()}
   else if(t.dataset.sb){S.o.sb=t.dataset.sb;render()}
+  else if(t.dataset.dqm){S.o.dqm=t.dataset.dqm;render()}
 });
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-copy]');if(!b)return;const txt=(window.__MC||{})[b.dataset.copy];if(txt==null)return;
   let ok=false;try{await navigator.clipboard.writeText(txt);ok=true}catch(_){try{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();ok=document.execCommand('copy');ta.remove()}catch(__){}}
