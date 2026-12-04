@@ -1,0 +1,69 @@
+{
+ "game": "WoW Forever",
+ "cap": 60,
+ "classes": [
+  {
+   "id": "druid",
+   "name": "드루이드",
+   "color": "#e07a2f",
+   "ready": true,
+   "race": "나이트 엘프"
+  },
+  {
+   "id": "warrior",
+   "name": "전사",
+   "color": "#c79c6e",
+   "ready": true,
+   "race": "인간"
+  },
+  {
+   "id": "priest",
+   "name": "사제",
+   "color": "#b8c0cc",
+   "ready": true,
+   "race": "드워프"
+  },
+  {
+   "id": "paladin",
+   "name": "성기사",
+   "color": "#f58cba",
+   "ready": true,
+   "race": "인간"
+  },
+  {
+   "id": "hunter",
+   "name": "사냥꾼",
+   "color": "#abd473",
+   "ready": true,
+   "race": "나이트 엘프"
+  },
+  {
+   "id": "rogue",
+   "name": "도적",
+   "color": "#e6d94d",
+   "ready": true,
+   "race": "노움"
+  },
+  {
+   "id": "shaman",
+   "name": "주술사",
+   "color": "#2f7bdc",
+   "ready": true,
+   "race": "드워프"
+  },
+  {
+   "id": "mage",
+   "name": "마법사",
+   "color": "#69ccf0",
+   "ready": true,
+   "race": "노움"
+  },
+  {
+   "id": "warlock",
+   "name": "흑마법사",
+   "color": "#9482c9",
+   "ready": true,
+   "race": "인간"
+  }
+ ]
+}

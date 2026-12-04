@@ -1,0 +1,417 @@
+<title>포에버 레벨링 노트</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* Layout: a sticky level bar drives every tab. Class chips at the top are the extension point:
+   each class is one data/<id>.json file listed in data/classes.json. */
+:root{
+  --bg:#eef2f7; --surface:#ffffff; --surface2:#e5ebf3; --ink:#13202f; --muted:#576779;
+  --line:#d2dce8; --accent:#1c5bb8; --accent-ink:#ffffff; --accent-soft:#dce8fa;
+  --ok:#17744a; --ok-soft:#dcf2e6; --warn:#8f5200; --warn-soft:#fbecd0; --class:#e07a2f;
+  --font:'Noto Sans KR',system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1621; --surface:#162231; --surface2:#1d2d40; --ink:#e7edf5; --muted:#9bacbf;
+    --line:#2a3b50; --accent:#7ab1ff; --accent-ink:#0b1626; --accent-soft:#1c3556;
+    --ok:#62d69c; --ok-soft:#173a2a; --warn:#f0b75c; --warn-soft:#3a2d12; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1621; --surface:#162231; --surface2:#1d2d40; --ink:#e7edf5; --muted:#9bacbf;
+  --line:#2a3b50; --accent:#7ab1ff; --accent-ink:#0b1626; --accent-soft:#1c3556;
+  --ok:#62d69c; --ok-soft:#173a2a; --warn:#f0b75c; --warn-soft:#3a2d12; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:30}
+.wrap{max-width:1040px;margin:0 auto}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 12px;font-size:13px;min-height:32px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+header{padding-block:20px 12px;display:flex;flex-direction:column;gap:14px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:500}
+h1{margin:2px 0 0;font-size:26px;line-height:1.2;letter-spacing:-.01em;text-wrap:balance}
+.theme{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 12px;font-size:13px;color:var(--muted);flex:none}
+.classes{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.cls{flex:none;display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 14px 6px 10px;font-size:14px}
+.cls i{width:10px;height:10px;border-radius:50%;background:var(--c,#888)}
+.cls[aria-pressed="true"]{border-color:var(--ink);font-weight:700;box-shadow:inset 0 -3px 0 var(--c)}
+.cls[disabled]{opacity:.55;cursor:default}
+.cls small{font-size:11px;color:var(--muted)}
+
+.levelbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);padding-block:8px;border-bottom:1px solid var(--line)}
+.levelin{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.levelin label{font-size:13px;color:var(--muted);font-weight:500}
+.lvl{display:flex;align-items:center;gap:6px}
+.lvl button{width:34px;height:34px;border-radius:8px;border:1px solid var(--line);background:var(--surface);font-size:18px;line-height:1}
+.lvl input[type=number]{width:64px;height:34px;text-align:center;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-family:var(--mono);font-size:18px;font-weight:600}
+.levelin input[type=range]{flex:1 1 180px;min-width:140px;accent-color:var(--accent)}
+
+nav.tabs{display:flex;gap:4px;overflow-x:auto;margin-top:8px;scrollbar-width:thin}
+.tab{flex:none;border:0;background:transparent;padding:8px 14px;border-radius:8px;font-size:14px;color:var(--muted);font-weight:500}
+.tab[aria-selected="true"]{background:var(--ink);color:var(--bg)}
+main{padding-top:20px;display:flex;flex-direction:column;gap:20px;min-width:0}
+
+h2{margin:0;font-size:18px;line-height:1.3}
+h3{margin:0;font-size:15px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.k{font-size:12px;color:var(--muted);font-weight:500;letter-spacing:.04em}
+.muted{color:var(--muted)}
+.chip{display:inline-block;font-size:12px;line-height:1;padding:4px 8px;border-radius:999px;background:var(--surface2);color:var(--muted);font-weight:500;white-space:nowrap}
+.chip.ok{background:var(--ok-soft);color:var(--ok)}
+.chip.warn{background:var(--warn-soft);color:var(--warn)}
+.chip.acc{background:var(--accent-soft);color:var(--accent)}
+.banner{border:1px solid var(--line);border-left:4px solid var(--warn);background:var(--warn-soft);color:var(--ink);padding:10px 14px;border-radius:8px;font-size:14px}
+.stack{display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+ul.plain{margin:6px 0 0;padding-left:18px}
+
+.now{display:flex;flex-direction:column;gap:14px}
+.now .big{font-size:34px;font-family:var(--mono);font-weight:600;line-height:1}
+.pair{display:grid;grid-template-columns:90px 1fr;gap:4px 12px;font-size:14px}
+.pair dt{color:var(--muted);font-size:13px}
+.pair dd{margin:0;min-width:0;overflow-wrap:anywhere}
+
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:transparent;padding:7px 16px;font-size:14px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);font-weight:700}
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.tools select,.tools input[type=search]{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 10px;min-width:0}
+.tools label{font-size:14px;display:flex;gap:6px;align-items:center}
+
+.bars{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.bar .lab{display:flex;justify-content:space-between;font-size:14px}
+.bar .track{height:10px;border-radius:6px;background:var(--surface2);overflow:hidden;margin-top:4px}
+.bar .fill{height:100%;background:var(--accent);border-radius:6px}
+
+.list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.li{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:4px 12px;padding:10px 14px;border-top:1px solid var(--line);align-items:center}
+.li:first-child{border-top:0}
+.li .lv{font-family:var(--mono);font-weight:600;font-size:14px}
+.li.done{opacity:.55}
+.li.cur{background:var(--accent-soft);box-shadow:inset 4px 0 0 var(--accent)}
+.li .sub{font-size:13px;color:var(--muted)}
+.li .pts{font-family:var(--mono);font-size:13px;color:var(--muted);text-align:right}
+.li.dim{opacity:.5}
+
+.item{display:grid;grid-template-columns:56px minmax(0,1fr);gap:2px 12px;padding:12px 14px;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}
+.item .lv{font-family:var(--mono);font-weight:600;grid-row:span 3}
+.item .nm{font-weight:700;overflow-wrap:anywhere}
+.item .en{font-weight:400;color:var(--muted);font-size:13px}
+.item .meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--muted)}
+.item.up{opacity:.7}
+
+details.dg{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+details.dg>summary{list-style:none;cursor:pointer;padding:12px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+details.dg>summary::-webkit-details-marker{display:none}
+details.dg>summary::before{content:"▸";color:var(--muted);transition:transform .15s}
+details.dg[open]>summary::before{transform:rotate(90deg)}
+details.dg .nm{font-weight:700}
+.q{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 14px;border-top:1px solid var(--line)}
+.q .en{font-size:13px;color:var(--muted)}
+.q .n{font-size:13px;color:var(--muted);grid-column:1/-1}
+a{color:var(--accent)}
+.empty{padding:24px;text-align:center;color:var(--muted)}
+footer{margin-top:8px;font-size:13px;color:var(--muted)}
+@media (max-width:520px){
+  h1{font-size:22px}
+  .li{grid-template-columns:62px minmax(0,1fr)}
+  .li .pts{grid-column:2;text-align:left}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="top">
+      <div>
+        <div class="eyebrow" id="eyebrow">WoW Forever · 만렙 60 · 얼라이언스</div>
+        <h1>포에버 레벨링 노트</h1>
+      </div>
+      <button class="theme" id="themeBtn" type="button">테마 전환</button>
+    </div>
+    <div class="classes" id="classes" role="group" aria-label="직업 선택"></div>
+  </header>
+
+  <div class="levelbar">
+    <div class="levelin">
+      <label for="lvlNum">내 레벨</label>
+      <div class="lvl">
+        <button type="button" id="lvlDown" aria-label="레벨 1 내리기">−</button>
+        <input type="number" id="lvlNum" min="1" max="60" value="10">
+        <button type="button" id="lvlUp" aria-label="레벨 1 올리기">+</button>
+      </div>
+      <input type="range" id="lvlRange" min="1" max="60" value="10" aria-label="내 레벨 슬라이더">
+    </div>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="메뉴"></nav>
+  </div>
+
+  <main id="view"><div class="empty">불러오는 중…</div></main>
+  <footer id="foot"></footer>
+</div>
+
+<script>
+const ALLTABS=[["overview","지금 할 일"],["talents","특성"],["skills","스킬"],["dungeons","던전 퀘스트"],["allq","선행 퀘스트 정리"],["macros","매크로"],["items","던전 아이템"]];
+let TABS=ALLTABS;
+let SHARED=null;let DQ=null;let MC=null;
+const S={classes:null,cls:'druid',data:null,level:10,tab:'overview',build:'tank',
+  o:{dq:'deadmines',dqq:'',up:false,mine:false,q:'',slot:'',armor:'',sb:'all',qup:false,qopen:false}};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+function parseRange(t){const m=String(t).match(/(\d+)\s*[–-]\s*(\d+)/);if(m)return[+m[1],+m[2]];const n=String(t).match(/\d+/);return n?[+n[0],+n[0]]:null}
+const isUp=s=>String(s).includes('개방 예정');
+const clean=s=>String(s).replace(/\s*\((개방 예정|세트)\)/,'');
+
+async function loadJSON(p){const r=await fetch(p);if(!r.ok)throw new Error(p+' '+r.status);return r.json()}
+function rows(t){return t.rows.map(r=>Object.fromEntries(t.cols.map((c,i)=>[c,r[i]])))}
+
+async function boot(){
+  const lv=parseInt(store.get('lvl'));if(lv>=1&&lv<=60)S.level=lv;
+  const th=store.get('theme');if(th)document.documentElement.setAttribute('data-theme',th);
+  const h=location.hash.slice(1);if(TABS.some(t=>t[0]===h))S.tab=h;
+  try{
+    S.classes=await loadJSON('data/classes.json');
+    const saved=store.get('cls');
+    if(saved&&S.classes.classes.some(c=>c.id===saved&&c.ready))S.cls=saved;
+    await selectClass(S.cls);
+  }catch(e){$('#view').innerHTML='<div class="empty">자료를 불러오지 못했습니다. 페이지를 새로고침해 주세요.</div>';console.error(e)}
+}
+async function ensureMC(){if(!MC){try{MC=await loadJSON('data/macros.json')}catch(e){MC={notes:[],common:[],classes:{}}}}}
+async function ensureDQ(){if(!DQ){try{DQ=await loadJSON('data/dungeonq.json')}catch(e){DQ={dungeons:[],newnotes:[]}}}}
+async function selectClass(id){
+  S.data=await loadJSON('data/'+id+'.json');S.cls=id;store.set('cls',id);
+  if(S.data.quests==='shared'){if(!SHARED)SHARED=await loadJSON('data/quests.json');S.data.quests=rows(SHARED)}else S.data.quests=rows(S.data.quests);
+  S.data.items=S.data.items?rows(S.data.items):[];
+  TABS=ALLTABS.filter(t=>t[0]!=='items'||S.data.items.length);
+  if(!TABS.some(t=>t[0]===S.tab))S.tab='overview';
+  S.build=S.data.builds[0].id;S.o.sb='all';
+  const c=S.classes.classes.find(x=>x.id===id);document.documentElement.style.setProperty('--class',c.color);
+  S.o.slot='';S.o.armor='';
+  await ensureDQ();await ensureMC();renderClasses();renderTabs();render();
+}
+function renderClasses(){
+  $('#classes').innerHTML=S.classes.classes.map(c=>`<button class="cls" type="button" data-cls="${c.id}" style="--c:${c.color}" aria-pressed="${c.id===S.cls}" ${c.ready?'':'disabled'}><i></i>${esc(c.name)}${c.ready?'':' <small>준비 중</small>'}</button>`).join('');
+}
+function renderTabs(){
+  $('#tabs').innerHTML=TABS.map(([id,n])=>`<button class="tab" role="tab" type="button" data-tab="${id}" aria-selected="${id===S.tab}">${n}</button>`).join('');
+}
+function setLevel(n){S.level=clamp(parseInt(n)||1,1,60);store.set('lvl',S.level);$('#lvlNum').value=S.level;$('#lvlRange').value=S.level;render()}
+
+/* ---------- views ---------- */
+const D=()=>S.data;
+function phaseFor(l){let hit=null;for(const g of D().guide){const r=parseRange(g[0]);if(r&&l>=r[0]&&l<=r[1])hit=g}return hit}
+function dungeonIndex(){
+  const m=new Map();
+  for(const q of D().quests){if(!m.has(q.dungeon))m.set(q.dungeon,{name:q.dungeon,range:parseRange(q.range),label:q.range,up:isUp(q.dungeon),qs:[]});m.get(q.dungeon).qs.push(q)}
+  return [...m.values()];
+}
+function buildSeg(){const b=D().builds;if(b.length<2)return '';return `<div class="seg" role="group" aria-label="빌드">${b.map(x=>`<button type="button" data-build="${x.id}" aria-pressed="${S.build===x.id}">${esc(x.name)}</button>`).join('')}</div>`}
+function treeChip(t){if(!t)return '';const all=[...new Set(D().builds.flatMap(b=>b.rows.map(r=>r[4])))];const i=all.indexOf(t);const k=i===0?'warn':i===1?'ok':'acc';return `<span class="chip ${k}">${esc(t)}</span>`}
+
+function overview(){
+  const l=S.level,g=phaseFor(l),b=D().builds.find(x=>x.id===S.build);
+  const t=b.rows.find(r=>l>=r[0]&&l<=r[1]);
+  const nextT=b.rows.find(r=>r[0]>l);
+  const learned=D().skills.filter(s=>s[0]===l);
+  const nextS=D().skills.filter(s=>s[0]>l);const nextSLv=nextS.length?Math.min(...nextS.map(s=>s[0])):null;
+  const dg=dungeonIndex().filter(d=>!d.up&&d.range&&l>=d.range[0]&&l<=d.range[1]+2);
+  const nextDg=dungeonIndex().filter(d=>!d.up&&d.range&&d.range[0]>l).sort((a,b)=>a.range[0]-b.range[0])[0];
+  const tl=l<10?'특성은 10레벨부터 찍습니다.':t?`<b>${esc(t[2])}</b> ${t[3]}점 ${treeChip(t[4])}<div class="sub muted">${t[0]===t[1]?t[0]:t[0]+'–'+t[1]}레벨 구간</div>`:`이 빌드의 특성은 모두 찍었습니다.`;
+  return `
+  <section class="card now">
+    <div class="row" style="justify-content:space-between"><div><div class="k">현재 · ${esc(D().name)}${D().race?' · '+esc(D().race):''}</div><div class="big">Lv ${l}</div></div>
+      ${buildSeg()}</div>
+    ${g?`<dl class="pair" style="margin:0"><dt>구간</dt><dd><b class="mono">${esc(g[0])}</b> 레벨</dd><dt>추천 지역</dt><dd>${esc(g[1])}</dd><dt>던전</dt><dd>${esc(g[2]||'없음')}</dd><dt>메모</dt><dd>${esc(g[3])}</dd></dl>`:''}
+  </section>
+  <div class="grid2">
+    <section class="card stack"><h3>이번에 찍을 특성</h3><div>${tl}</div>${nextT&&l>=10?`<div class="sub muted">다음: ${nextT[0]}레벨 ${esc(nextT[2])}</div>`:''}</section>
+    <section class="card stack"><h3>이번에 배울 스킬</h3>
+      ${learned.length?learned.map(s=>`<div><b>${esc(s[1])}</b> ${treeChip(s[2])}<div class="sub muted">${esc(s[3])}</div></div>`).join(''):'<div class="muted">이 레벨에 새로 열리는 스킬은 없습니다.</div>'}
+      ${nextSLv?`<div class="sub muted">다음 스킬은 ${nextSLv}레벨: ${esc(nextS.filter(s=>s[0]===nextSLv).map(s=>s[1]).join(', '))}</div>`:''}</section>
+  </div>
+  <section class="card stack"><h3>지금 갈 만한 던전</h3>
+    ${dg.length?dg.map(d=>{const open=d.qs.filter(q=>q.accept<=l).length;return `<div class="row"><b>${esc(d.name)}</b><span class="chip mono">Lv ${esc(d.label)}</span><span class="muted">받을 수 있는 퀘스트 ${open}/${d.qs.length}개</span></div>`}).join(''):'<div class="muted">지금 레벨에 맞는 던전이 없습니다.</div>'}
+    ${nextDg&&!dg.length?`<div class="muted">다음 던전: ${esc(nextDg.name)} (Lv ${esc(nextDg.label)})</div>`:''}
+    <div class="muted" style="font-size:13px">${esc(D().tips.dungeons)}</div></section>
+  <section class="stack"><h2>레벨 구간별 공략</h2>
+    <div class="list">${D().guide.map(g=>{const r=parseRange(g[0]);const cur=g===phaseFor(l);return `<div class="li ${cur?'cur':''}" style="grid-template-columns:76px minmax(0,1fr)"><div class="lv">${esc(g[0])}</div><div style="min-width:0"><div>${esc(g[1])}</div>${g[2]?`<div class="sub">던전 · ${esc(g[2])}</div>`:''}<div class="sub">${esc(g[3])}</div></div></div>`}).join('')}</div></section>
+  <section class="card stack"><h3>전 구간 요령</h3><div>${esc(D().tips.zones)}</div><div>${esc(D().tips.memo)}</div></section>
+  <section class="card stack"><h3>자료 메모</h3><ul class="plain">${D().meta.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></section>`;
+}
+
+function talents(){
+  const l=S.level,b=D().builds.find(x=>x.id===S.build);
+  const avail=l>=10?Math.min(51,l-9):0;
+  let cum=0;const trees={},spent={};
+  const rws=b.rows.map(r=>{cum+=r[3];trees[r[4]]=(trees[r[4]]||0)+r[3];const s=clamp(l-r[0]+1,0,r[3]);spent[r[4]]=(spent[r[4]]||0)+s;return{s:r[0],e:r[1],n:r[2],p:r[3],t:r[4],c:cum}});
+  return `
+  <div class="banner">${esc(D().meta.warn||'')}</div>
+  <div class="row" style="justify-content:space-between">${buildSeg()}
+    <span class="muted">Lv ${l} 기준 사용 가능 <b class="mono">${avail}</b> / 51점</span></div>
+  <div class="card bars">${Object.keys(trees).map(t=>`<div class="bar"><div class="lab"><span>${esc(t)}</span><span class="mono">${spent[t]} / ${trees[t]}</span></div><div class="track"><div class="fill" style="width:${trees[t]?spent[t]/trees[t]*100:0}%"></div></div></div>`).join('')}</div>
+  <div class="list">${rws.map(r=>{const st=l>r.e?'done':(l>=r.s?'cur':'');return `<div class="li ${st}"><div class="lv">${r.s===r.e?r.s:r.s+'–'+r.e}</div><div style="min-width:0"><b>${esc(r.n)}</b> ${treeChip(r.t)}</div><div class="pts">${r.p}점 · 누적 ${r.c}</div></div>`}).join('')}</div>`;
+}
+
+function skills(){
+  const l=S.level,sb=S.o.sb;
+  let list=D().skills.filter(s=>sb==='all'||s[5].includes('공통')||s[5].includes(sb));
+  const filt=D().skills.some(s=>s[5]!=='공통');
+  return `<div class="tools">${filt?`<div class="seg" role="group" aria-label="빌드 필터">${[['all','전체'],['탱커','탱커'],['딜러','딜러']].map(([v,n])=>`<button type="button" data-sb="${v}" aria-pressed="${sb===v}">${n}</button>`).join('')}</div>`:''}
+    <span class="muted">Lv ${l} 기준 습득 ${list.filter(s=>s[0]<=l).length} / ${list.length}개</span></div>
+  <div class="list">${list.map(s=>{const got=s[0]<=l;return `<div class="li ${got?'':'dim'}" style="grid-template-columns:62px minmax(0,1fr) auto"><div class="lv">Lv ${s[0]}</div><div style="min-width:0"><b>${esc(s[1])}</b> ${treeChip(s[2])} <span class="chip">${esc(s[5])}</span><div class="sub">${esc(s[4])}</div><div class="sub">습득: ${esc(s[3])}</div></div><div>${got?'<span class="chip ok">습득</span>':'<span class="chip">대기</span>'}</div></div>`}).join('')}</div>`;
+}
+
+function loc(n,z,x,y){return esc(n)+(z?` <span class="mono">(${esc(z)} ${x}, ${y})</span>`:'')}
+function questWhere(q){
+  const s=q.sn?loc(q.sn,q.sz,q.sx,q.sy):'받는 곳 정보 없음';
+  const e=q.en&&q.en!==q.sn?` → 완료 ${loc(q.en,q.ez,q.ex,q.ey)}`:'';
+  return '받기 '+s+e;
+}
+function board(d){
+  return '';
+  const raw=[];
+  for(const q of d.qs){
+    if(q.sa&&q.sn)raw.push({n:q.sn,z:q.sz,x:q.sx,y:q.sy,a:q.sa});
+    if(q.ea&&q.en)raw.push({n:q.en,z:q.ez,x:q.ex,y:q.ey,a:q.ea});
+  }
+  const seen=new Set(),pts=raw.filter(p=>{const k=p.a.join();if(seen.has(k))return false;seen.add(k);return true});
+  if(!pts.length)return '';
+  const rest=pts.slice(),ord=[rest.shift()];
+  while(rest.length){const l=ord[ord.length-1];let bi=0,bd=Infinity;rest.forEach((p,i)=>{const dd=(p.a[0]-l.a[0])**2+(p.a[1]-l.a[1])**2;if(dd<bd){bd=dd;bi=i}});ord.push(rest.splice(bi,1)[0])}
+  const xs=ord.map(p=>p.a[0]),ys=ord.map(p=>p.a[1]);
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  const dx=Math.max(x1-x0,400),dy=Math.max(y1-y0,200),sc=Math.min(520/dx,240/dy),cx=(x0+x1)/2,cy=(y0+y1)/2;
+  const P=ord.map(p=>[300+(p.a[0]-cx)*sc,150+(p.a[1]-cy)*sc]);
+  const line=P.length>1?`<polyline points="${P.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="var(--ink)" stroke-opacity=".55" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><polyline points="${P.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#f5c400" stroke-width="3.5" stroke-dasharray="1 7" stroke-linecap="round" stroke-linejoin="round"/>`:'';
+  const dots=P.map((p,i)=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="11" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/><text x="${p[0].toFixed(1)}" y="${(p[1]+4).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-ink)" font-family="var(--mono)">${i+1}</text>`).join('');
+  return `<div style="padding:12px 14px;border-top:1px solid var(--line)"><div class="k" style="margin-bottom:6px">퀘스트 NPC 방문 순서 (노란 점선은 직선 경로이며 실제 도로가 아닙니다)</div>
+  <svg viewBox="0 0 600 300" role="img" aria-label="퀘스트 NPC 위치 도식" style="width:100%;max-width:640px;height:auto;display:block;background:var(--surface2);border-radius:8px">${line}${dots}</svg>
+  <ol class="plain" style="margin:8px 0 0;font-size:13px">${ord.map(p=>`<li>${esc(p.n)} <span class="mono muted">${esc(p.z)} ${p.x}, ${p.y}</span></li>`).join('')}</ol></div>`;
+}
+function dungeons(){
+  const l=S.level,idx=dungeonIndex(),upN=idx.filter(d=>d.up).length;
+  const show=idx.filter(d=>S.o.qup||!d.up);
+  return `<div class="tools"><label><input type="checkbox" id="qup" ${S.o.qup?'checked':''}> 개방 예정 던전도 보기 (${upN}곳)</label>
+    <label><input type="checkbox" id="qopen" ${S.o.qopen?'checked':''}> 지금 받을 수 있는 퀘스트만</label></div>
+  ${show.map(d=>{
+    const qs=d.qs.filter(q=>!S.o.qopen||q.accept<=l);
+    const here=d.range&&l>=d.range[0]&&l<=d.range[1]+2;
+    return `<details class="dg" ${here?'open':''}><summary><span class="nm">${esc(clean(d.name))}</span><span class="chip mono">Lv ${esc(d.label)}</span>${d.up?'<span class="chip warn">개방 예정</span>':''}${here?'<span class="chip ok">지금 레벨</span>':''}<span class="muted" style="margin-left:auto">${qs.length}개</span></summary>
+    ${board(d)}
+    ${qs.length?qs.map(q=>`<div class="q ${q.accept>l?'dim':''}"><div style="min-width:0"><b>${esc(q.ko)}</b> <span class="en">${esc(q.en)}</span></div><div class="row" style="justify-content:flex-end"><span class="chip mono">퀘 ${q.qlevel}</span><span class="chip mono">${q.accept}부터</span></div>
+      <div class="n">${esc(q.faction)} · ${questWhere(q)}${q.memo?' · '+esc(q.memo):''} · <a href="https://wowf.io/ko/quests/${q.id}" target="_blank" rel="noopener">wowf 지도 ↗</a></div></div>`).join(''):'<div class="empty">조건에 맞는 퀘스트가 없습니다.</div>'}</details>`}).join('')}`;
+}
+
+function armorCat(a){a=String(a);for(const k of ['천','가죽','사슬','판금'])if(a.startsWith(k))return k;return a.startsWith('미확인')?'미확인':'방어구 아님'}
+function itemsToolbar(){
+  const all=D().items,slots=[...new Set(all.map(i=>i.slot))];
+  return `<div class="tools"><input type="search" id="iq" placeholder="아이템·던전 검색" value="${esc(S.o.q)}" aria-label="아이템 검색">
+    <select id="islot" aria-label="부위"><option value="">모든 부위</option>${slots.map(s=>`<option ${S.o.slot===s?'selected':''}>${esc(s)}</option>`).join('')}</select>
+    <select id="iarmor" aria-label="방어구 종류"><option value="">모든 종류</option>${['천','가죽','사슬','판금','방어구 아님','미확인'].filter(s=>all.some(i=>armorCat(i.armor)===s)).map(s=>`<option ${S.o.armor===s?'selected':''}>${s}</option>`).join('')}</select>
+    <label><input type="checkbox" id="iup" ${S.o.up?'checked':''}> 개방 예정 던전 포함</label>
+    <label><input type="checkbox" id="imine" ${S.o.mine?'checked':''}> 내 레벨까지만</label></div>
+  <div id="ilist"></div>`;
+}
+function itemsList(){
+  const l=S.level,q=S.o.q.trim().toLowerCase();
+  let list=D().items.filter(i=>(S.o.up||!isUp(i.dungeon))&&(!S.o.slot||i.slot===S.o.slot)&&(!S.o.armor||armorCat(i.armor)===S.o.armor)&&(!S.o.mine||!i.level||i.level<=l)
+    &&(!q||[i.ko,i.en,i.dungeon,i.drop].join(' ').toLowerCase().includes(q)));
+  list=list.slice().sort((a,b)=>(a.level||99)-(b.level||99));
+  const hidden=D().items.filter(i=>isUp(i.dungeon)).length;
+  $('#ilist').innerHTML=`<div class="muted" style="margin-bottom:8px">${list.length}개 표시${S.o.up?'':` · 개방 예정 던전 ${hidden}개는 숨김`} · 진영은 모두 얼라이언스 또는 양 진영 아이템입니다.</div>
+  <div class="list">${list.length?list.map(i=>{const up=isUp(i.dungeon);const boss=String(i.drop).includes(':')?i.drop.split(':').slice(1).join(':').trim():i.drop;const cat=armorCat(i.armor);
+    return `<div class="item ${up?'up':''}"><div class="lv">${i.level?'Lv '+i.level:'—'}</div>
+      <div class="nm">${i.ko?esc(i.ko)+' <span class="en">'+esc(i.en)+'</span>':esc(i.en)}</div>
+      <div class="meta"><span class="chip">${esc(i.slot)}</span><span class="chip ${cat==='천'?'acc':cat==='가죽'?'warn':''}">${esc(i.armor)}</span><span class="chip ${i.faction==='양 진영'?'':'ok'}">${esc(i.faction)}</span></div>
+      <div class="meta"><span>${esc(i.dungeon)}</span>${boss?'<span>· '+esc(boss)+'</span>':''}</div>
+      ${i.memo?`<div class="meta" style="grid-column:2">${esc(i.memo)}</div>`:''}</div>`}).join(''):'<div class="empty">조건에 맞는 아이템이 없습니다.</div>'}</div>`;
+}
+function items(){return itemsToolbar()}
+
+
+function allq(){
+  const ds=DQ.dungeons,sel=ds.find(d=>d.id===S.o.dq)||ds[0];
+  const q=S.o.dqq.trim().toLowerCase();
+  const list=S.o.dq==='all'?ds:[sel];
+  const card=r=>`<div class="card" style="margin-top:8px"><div class="row"><strong>${esc(r[0])}</strong><span class="chip">Lv ${esc(r[1])}</span></div>
+    <div class="meta"><b>받는 곳</b> ${esc(r[2])}</div>
+    <div class="meta"><b>선행</b> ${/^(없음|-)/.test(r[3])?esc(r[3]):'<span class="chip warn">'+esc(r[3])+'</span>'}</div>
+    <div class="meta"><b>목표</b> ${esc(r[4])}</div>
+    <div class="meta"><b>완료</b> ${esc(r[5])}</div>
+    ${r[6]?`<div class="meta muted">${esc(r[6])}</div>`:''}</div>`;
+  const body=list.map(d=>{const qs=d.q.filter(r=>!q||r.join(' ').toLowerCase().includes(q));
+    return qs.length?`<h3 style="margin:18px 0 4px">${esc(d.name)} <span class="chip">${qs.length}개</span></h3>${qs.map(card).join('')}`:''}).join('')||'<div class="empty">검색 결과가 없습니다.</div>';
+  return `<div class="banner">영어 원문 이름 기준입니다. 한글 이름·좌표는 wowf 접속이 막혀 아직 못 채웠습니다. 선행 조건은 외부 가이드(warcraft.wiki.gg, WarcraftTavern 등) 기준이라 게임 내 실제와 다를 수 있으니, 빨간 선행 표시가 있는 퀘스트가 안 받아지면 선행 체인을 끝까지 했는지 먼저 확인하세요. 죽음의 폐광은 직접 확인한 내용(복면 퀘 = 데피아즈단 7단계 후)을 반영했습니다.</div>
+  <div class="row" style="margin:12px 0"><select id="dqsel" aria-label="던전 선택">${ds.map(d=>`<option value="${d.id}" ${d.id===S.o.dq?'selected':''}>${esc(d.name)} (${d.q.length})</option>`).join('')}<option value="all" ${S.o.dq==='all'?'selected':''}>전체 보기</option></select>
+  <input id="dqq" type="search" placeholder="퀘스트·NPC 검색" value="${esc(S.o.dqq)}" style="flex:1;min-width:140px"></div>
+  ${S.o.dq==='deadmines'||S.o.dq==='all'?'':''}${body}
+  <h3 style="margin:22px 0 4px">새로 추가된 던전 선행 메모</h3>${DQ.newnotes.map(n=>`<div class="card" style="margin-top:8px"><strong>${esc(n[0])}</strong><div class="meta">${esc(n[1])}</div></div>`).join('')}`;
+}
+
+function macros(){
+  const mine=(MC.classes[S.cls]||[]),cn=D().name;
+  const card=(r,k)=>`<div class="card" style="margin-top:10px"><div class="row"><strong>${esc(r.t)}</strong><span class="chip">${esc(r.s)}</span><button type="button" class="btn" data-copy="${k}" style="margin-left:auto">복사</button></div>
+    <div class="meta">${esc(r.d)}</div><pre style="margin:8px 0 0;padding:10px;border-radius:8px;background:var(--surface2);white-space:pre-wrap;word-break:break-all;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace">${esc(r.x)}</pre><div class="meta muted">${r.x.length}/255자</div></div>`;
+  window.__MC={};const reg=(list,p)=>list.map((r,i)=>{const k=p+i;window.__MC[k]=r.x;return card(r,k)}).join('');
+  return `<div class="banner">${MC.notes.map(esc).join('<br>')}</div>
+  <h3 style="margin:18px 0 4px">${esc(cn)} 매크로 <span class="chip">${mine.length}개</span></h3>${reg(mine,'c')||'<div class="empty">준비 중입니다.</div>'}
+  <h3 style="margin:22px 0 4px">모든 직업 공통 <span class="chip">${MC.common.length}개</span></h3>${reg(MC.common,'g')}`;
+}
+
+function render(){
+  const v={overview,talents,skills,dungeons,allq,macros,items}[S.tab]();
+  $('#view').innerHTML=v;
+  if(S.tab==='items')itemsList();
+  document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===S.tab));
+  const m=D().meta;$('#foot').textContent=`${D().name} · 자료 기준 ${m.updated} · ${m.source}`;
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-tab],[data-cls],[data-build],[data-sb]');if(!t)return;
+  if(t.dataset.tab){S.tab=t.dataset.tab;history.replaceState(null,'','#'+S.tab);render();window.scrollTo({top:0})}
+  else if(t.dataset.cls&&!t.disabled){selectClass(t.dataset.cls)}
+  else if(t.dataset.build){S.build=t.dataset.build;render()}
+  else if(t.dataset.sb){S.o.sb=t.dataset.sb;render()}
+});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-copy]');if(!b)return;const txt=(window.__MC||{})[b.dataset.copy];if(txt==null)return;
+  let ok=false;try{await navigator.clipboard.writeText(txt);ok=true}catch(_){try{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();ok=document.execCommand('copy');ta.remove()}catch(__){}}
+  const o=b.textContent;b.textContent=ok?'복사됨':'길게 눌러 복사';setTimeout(()=>{b.textContent=o},1400)});
+document.addEventListener('input',e=>{
+  const id=e.target.id;
+  if(id==='lvlNum')setLevel(e.target.value);
+  else if(id==='lvlRange')setLevel(e.target.value);
+  else if(id==='iq'){S.o.q=e.target.value;itemsList()}
+  else if(id==='dqq'){S.o.dqq=e.target.value;const p=e.target.selectionStart;render();const n=$('#dqq');if(n){n.focus();n.setSelectionRange(p,p)}}
+});
+document.addEventListener('change',e=>{
+  const id=e.target.id;
+  if(id==='dqsel'){S.o.dq=e.target.value;render()}
+  else if(id==='islot'){S.o.slot=e.target.value;itemsList()}
+  else if(id==='iarmor'){S.o.armor=e.target.value;itemsList()}
+  else if(id==='iup'){S.o.up=e.target.checked;itemsList()}
+  else if(id==='imine'){S.o.mine=e.target.checked;itemsList()}
+  else if(id==='qup'){S.o.qup=e.target.checked;render()}
+  else if(id==='qopen'){S.o.qopen=e.target.checked;render()}
+});
+$('#lvlDown').onclick=()=>setLevel(S.level-1);
+$('#lvlUp').onclick=()=>setLevel(S.level+1);
+$('#themeBtn').onclick=()=>{
+  const r=document.documentElement,cur=r.getAttribute('data-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+  const n=cur==='dark'?'light':'dark';r.setAttribute('data-theme',n);store.set('theme',n);
+};
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TABS.some(t=>t[0]===h)&&h!==S.tab){S.tab=h;render()}});
+$('#lvlNum').value=S.level;$('#lvlRange').value=S.level;
+boot().then(()=>{$('#lvlNum').value=S.level;$('#lvlRange').value=S.level});
+</script>
