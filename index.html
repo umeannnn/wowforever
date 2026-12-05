@@ -67,6 +67,7 @@ h3{margin:0;font-size:15px}
 .muted{color:var(--muted)}
 .chip{display:inline-block;font-size:12px;line-height:1;padding:4px 8px;border-radius:999px;background:var(--surface2);color:var(--muted);font-weight:500;white-space:nowrap}
 .chip.ok{background:var(--ok-soft);color:var(--ok)}
+.chip.wrap{white-space:normal;line-height:1.4;border-radius:10px}
 .chip.warn{background:var(--warn-soft);color:var(--warn)}
 .chip.acc{background:var(--accent-soft);color:var(--accent)}
 .banner{border:1px solid var(--line);border-left:4px solid var(--warn);background:var(--warn-soft);color:var(--ink);padding:10px 14px;border-radius:8px;font-size:14px}
@@ -160,7 +161,7 @@ footer{margin-top:8px;font-size:13px;color:var(--muted)}
 </div>
 
 <script>
-const ALLTABS=[["overview","지금 할 일"],["talents","특성"],["skills","스킬"],["dungeons","던전 퀘스트"],["allq","인던 퀘스트"],["macros","매크로"],["items","던전 아이템"]];
+const ALLTABS=[["overview","지금 할 일"],["talents","특성"],["skills","스킬"],["allq","던전 퀘스트"],["macros","매크로"],["items","던전 아이템"]];
 let TABS=ALLTABS;
 let SHARED=null;let DQ=null;let MC=null;
 const S={classes:null,cls:'druid',data:null,level:10,tab:'overview',build:'tank',
@@ -347,7 +348,7 @@ function allq(){
   const lv=r=>{const m=String(r[1]).match(/\d+/);return m?+m[0]:999};
   const card=r=>`<div class="card" style="margin-top:8px"><div class="row"><strong>${esc(r[0])}</strong><span class="chip">Lv ${esc(r[1])}</span></div>
     <div class="meta"><b>받는 곳</b> ${esc(r[2])}</div>
-    <div class="meta"><b>선행</b> ${/^(없음|-)/.test(r[3])?esc(r[3]):'<span class="chip warn">'+esc(r[3])+'</span>'}</div>
+    <div class="meta"><b>선행</b> ${/^(없음|-)/.test(r[3])?esc(r[3]):'<span class="chip warn wrap">'+esc(r[3])+'</span>'}</div>
     <div class="meta"><b>목표</b> ${esc(r[4])}</div>
     <div class="meta"><b>완료</b> ${esc(r[5])}</div>
     ${r[6]?`<div class="meta muted">${esc(r[6])}</div>`:''}</div>`;
@@ -359,16 +360,16 @@ function allq(){
     const main=mode==='in'?ins:mode==='out'?outs:all;
     if(!all.length)return '';
     const fold=(t,arr)=>arr.length?`<details style="margin-top:10px"><summary style="cursor:pointer;padding:8px 0"><b>${t}</b> <span class="chip">${arr.length}개</span></summary><ul style="margin:4px 0 0;padding-left:18px;line-height:1.6">${arr.map(mini).join('')}</ul></details>`:'';
-    return `<h3 style="margin:18px 0 4px">${esc(d.name)} <span class="chip ok">인던 ${ins.length}</span> <span class="chip">밖 ${outs.length}</span>${unk.length?` <span class="chip warn">확인 필요 ${unk.length}</span>`:''}</h3>
+    return `<h3 style="margin:18px 0 4px">${esc(d.name)} ${d.range?`<span class="chip">Lv ${d.range}</span> `:''}<span class="chip ok">인던 ${ins.length}</span> <span class="chip">밖 ${outs.length}</span>${unk.length?` <span class="chip warn">확인 필요 ${unk.length}</span>`:''}</h3>
       ${main.map(card).join('')||'<div class="empty">이 구분에 해당하는 퀘스트가 없습니다.</div>'}
       ${mode==='in'?fold('밖에서 먼저 해야 하는 선행·연계 단계',outs)+fold('던전 안/밖 구분이 확인되지 않은 퀘스트',unk):''}`}).join('')||'<div class="empty">검색 결과가 없습니다.</div>';
   const seg=(v,t)=>`<button type="button" data-dqm="${v}" aria-pressed="${mode===v}">${t}</button>`;
-  return `<div class="banner">던전 안에서 목표를 완료하는 퀘스트만 먼저 보여줍니다. 밖에서 해야 하는 선행 단계는 접힌 목록에 모았습니다. 영어 원문 이름 기준이며 한글명·좌표는 아직 없습니다. 선행 조건은 외부 가이드 기준이라 게임 내 실제와 다를 수 있습니다. 죽음의 폐광은 직접 확인한 내용(복면 퀘 = 데피아즈단 7단계 후)을 반영했습니다.</div>
+  return `<div class="banner">메인 던전별 얼라이언스 퀘스트입니다. 던전 안에서 목표를 완료하는 퀘스트만 먼저 보여주고, 밖에서 해야 하는 선행 단계는 접힌 목록에 모았습니다. 영어 원문 이름 기준이며 한글명·좌표는 아직 없습니다. 선행 조건은 외부 가이드 기준이라 게임 내 실제와 다를 수 있습니다. 죽음의 폐광은 직접 확인한 내용(복면 퀘 = 데피아즈단 7단계 후)을 반영했습니다.</div>
   <div class="row" style="margin:12px 0"><div class="seg">${seg('in','인던 퀘스트')}${seg('out','밖 단계')}${seg('all','전체')}</div></div>
   <div class="row" style="margin:12px 0"><select id="dqsel" aria-label="던전 선택">${ds.map(d=>`<option value="${d.id}" ${d.id===S.o.dq?'selected':''}>${esc(d.name)}</option>`).join('')}<option value="all" ${S.o.dq==='all'?'selected':''}>전체 보기</option></select>
   <input id="dqq" type="search" placeholder="퀘스트·NPC 검색" value="${esc(S.o.dqq)}" style="flex:1;min-width:140px"></div>
   ${body}
-  <h3 style="margin:22px 0 4px">새로 추가된 던전 선행 메모</h3>${DQ.newnotes.map(n=>`<div class="card" style="margin-top:8px"><strong>${esc(n[0])}</strong><div class="meta">${esc(n[1])}</div></div>`).join('')}`;
+`;
 }
 function macros(){
   const mine=(MC.classes[S.cls]||[]),cn=D().name;
@@ -381,7 +382,7 @@ function macros(){
 }
 
 function render(){
-  const v={overview,talents,skills,dungeons,allq,macros,items}[S.tab]();
+  const v={overview,talents,skills,allq,macros,items}[S.tab]();
   $('#view').innerHTML=v;
   if(S.tab==='items')itemsList();
   document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===S.tab));
