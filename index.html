@@ -371,12 +371,28 @@ function allq(){
   ${body}
 `;
 }
+function spk(){try{return JSON.parse(store.get('spk')||'{}')}catch(e){return {}}}
+function krName(en){const u=spk();return (u[en]!=null&&u[en]!=='')?u[en]:(MC.ko_guess||{})[en]||''}
+function krText(x){
+  const names=[...new Set(Object.values(MC.spells_by_class).flat())].sort((a,b)=>b.length-a.length);
+  const toks=[];let t=x;
+  names.forEach(en=>{const ko=krName(en);if(!ko)return;const re=new RegExp("(?<![A-Za-z'])"+en.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+"(?![A-Za-z'])",'g');t=t.replace(re,()=>{toks.push(ko);return '\u0001'+(toks.length-1)+'\u0002'})});
+  return t.replace(/\u0001(\d+)\u0002/g,(_,i)=>toks[+i]);
+}
 function macros(){
-  const mine=(MC.classes[S.cls]||[]),cn=D().name;
-  const card=(r,k)=>`<div class="card" style="margin-top:10px"><div class="row"><strong>${esc(r.t)}</strong><span class="chip">${esc(r.s)}</span><button type="button" class="btn" data-copy="${k}" style="margin-left:auto">복사</button></div>
-    <div class="meta">${esc(r.d)}</div><pre style="margin:8px 0 0;padding:10px;border-radius:8px;background:var(--surface2);white-space:pre-wrap;word-break:break-all;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace">${esc(r.x)}</pre><div class="meta muted">${r.x.length}/255자</div></div>`;
-  window.__MC={};const reg=(list,p)=>list.map((r,i)=>{const k=p+i;window.__MC[k]=r.x;return card(r,k)}).join('');
+  const mine=(MC.classes[S.cls]||[]),cn=D().name,kr=S.o.mkr!==false;
+  const sp=MC.spells_by_class[S.cls]||[];
+  const miss=sp.filter(n=>!krName(n));
+  const card=(r,k)=>{const x=kr?krText(r.x):r.x;window.__MC[k]=x;return `<div class="card" style="margin-top:10px"><div class="row"><strong>${esc(r.t)}</strong><button type="button" class="btn" data-copy="${k}" style="margin-left:auto">복사</button></div>
+    <div class="meta">${esc(r.d)}</div><div class="meta muted">출처: ${esc(r.s)}</div><pre style="margin:8px 0 0;padding:10px;border-radius:8px;background:var(--surface2);white-space:pre-wrap;word-break:break-all;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace">${esc(x)}</pre><div class="meta muted">${x.length}/255자</div></div>`};
+  window.__MC={};const reg=(list,p)=>list.map((r,i)=>card(r,p+i)).join('');
+  const guess=MC.ko_guess||{};
+  const rows=sp.map(n=>{const u=spk()[n];return `<label class="row" style="margin:6px 0;gap:8px"><span style="width:46%;font-size:13px">${esc(n)}</span><input data-spk="${esc(n)}" type="text" value="${esc(u!=null?u:(guess[n]||''))}" placeholder="한글 이름" style="flex:1;min-width:0">${(u==null&&guess[n])?'<span class="chip warn">추정</span>':''}</label>`}).join('');
   return `<div class="banner">${MC.notes.map(esc).join('<br>')}</div>
+  <div class="row" style="margin:12px 0"><div class="seg"><button type="button" data-mkr="1" aria-pressed="${kr}">한글 이름</button><button type="button" data-mkr="0" aria-pressed="${!kr}">영어 이름</button></div></div>
+  ${kr&&miss.length?`<div class="banner">한글 이름이 없는 주문 ${miss.length}개는 영어로 남아 있습니다. 아래 "주문 이름 설정"에 채우면 모든 매크로가 바뀝니다.</div>`:''}
+  <details style="margin:8px 0 14px"${miss.length||sp.some(n=>guess[n]&&spk()[n]==null)?' open':''}><summary style="cursor:pointer;padding:8px 0"><b>${esc(cn)} 주문 이름 설정</b> <span class="chip">${sp.length}개</span></summary>
+    <div class="meta muted" style="margin-bottom:6px">게임 주문서에서 스킬을 Shift+클릭하면 매크로 창에 한글 이름이 들어갑니다. 그 이름을 그대로 적으세요. "추정"은 제가 확인하지 못한 이름이니 꼭 확인하세요. 입력한 이름은 이 브라우저에 저장됩니다.</div>${rows}</details>
   <h3 style="margin:18px 0 4px">${esc(cn)} 매크로 <span class="chip">${mine.length}개</span></h3>${reg(mine,'c')||'<div class="empty">준비 중입니다.</div>'}
   <h3 style="margin:22px 0 4px">모든 직업 공통 <span class="chip">${MC.common.length}개</span></h3>${reg(MC.common,'g')}`;
 }
@@ -391,16 +407,18 @@ function render(){
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-tab],[data-cls],[data-build],[data-sb],[data-dqm]');if(!t)return;
+  const t=e.target.closest('[data-tab],[data-cls],[data-build],[data-sb],[data-dqm],[data-mkr]');if(!t)return;
   if(t.dataset.tab){S.tab=t.dataset.tab;history.replaceState(null,'','#'+S.tab);render();window.scrollTo({top:0})}
   else if(t.dataset.cls&&!t.disabled){selectClass(t.dataset.cls)}
   else if(t.dataset.build){S.build=t.dataset.build;render()}
   else if(t.dataset.sb){S.o.sb=t.dataset.sb;render()}
   else if(t.dataset.dqm){S.o.dqm=t.dataset.dqm;render()}
+  else if(t.dataset.mkr){S.o.mkr=t.dataset.mkr==='1';render()}
 });
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-copy]');if(!b)return;const txt=(window.__MC||{})[b.dataset.copy];if(txt==null)return;
   let ok=false;try{await navigator.clipboard.writeText(txt);ok=true}catch(_){try{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();ok=document.execCommand('copy');ta.remove()}catch(__){}}
   const o=b.textContent;b.textContent=ok?'복사됨':'길게 눌러 복사';setTimeout(()=>{b.textContent=o},1400)});
+document.addEventListener('change',e=>{const n=e.target.dataset&&e.target.dataset.spk;if(n==null)return;const u=spk();u[n]=e.target.value.trim();store.set('spk',JSON.stringify(u));render()});
 document.addEventListener('input',e=>{
   const id=e.target.id;
   if(id==='lvlNum')setLevel(e.target.value);
