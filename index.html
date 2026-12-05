@@ -161,7 +161,7 @@ footer{margin-top:8px;font-size:13px;color:var(--muted)}
 </div>
 
 <script>
-const ALLTABS=[["overview","지금 할 일"],["talents","특성"],["skills","스킬"],["allq","던전 퀘스트"],["macros","매크로"],["items","던전 아이템"]];
+const ALLTABS=[["overview","지금 할 일"],["talents","특성"],["skills","스킬"],["allq","던전 퀘스트"],["zones","레벨링 지역"],["macros","매크로"],["items","던전 아이템"]];
 let TABS=ALLTABS;
 let SHARED=null;let DQ=null;let MC=null;
 const S={classes:null,cls:'druid',data:null,level:10,tab:'overview',build:'tank',
@@ -188,6 +188,7 @@ async function boot(){
     await selectClass(S.cls);
   }catch(e){$('#view').innerHTML='<div class="empty">자료를 불러오지 못했습니다. 페이지를 새로고침해 주세요.</div>';console.error(e)}
 }
+let ZN=null;async function ensureZN(){if(!ZN){try{ZN=await loadJSON('data/zones.json')}catch(e){ZN={rows:[]}}}}
 async function ensureMC(){if(!MC){try{MC=await loadJSON('data/macros.json')}catch(e){MC={notes:[],common:[],classes:{}}}}}
 async function ensureDQ(){if(!DQ){try{DQ=await loadJSON('data/dungeonq.json')}catch(e){DQ={dungeons:[],newnotes:[]}}}}
 async function selectClass(id){
@@ -199,7 +200,7 @@ async function selectClass(id){
   S.build=S.data.builds[0].id;S.o.sb='all';
   const c=S.classes.classes.find(x=>x.id===id);document.documentElement.style.setProperty('--class',c.color);
   S.o.slot='';S.o.armor='';
-  await ensureDQ();await ensureMC();renderClasses();renderTabs();render();
+  await ensureDQ();await ensureMC();await ensureZN();renderClasses();renderTabs();render();
 }
 function renderClasses(){
   $('#classes').innerHTML=S.classes.classes.map(c=>`<button class="cls" type="button" data-cls="${c.id}" style="--c:${c.color}" aria-pressed="${c.id===S.cls}" ${c.ready?'':'disabled'}><i></i>${esc(c.name)}${c.ready?'':' <small>준비 중</small>'}</button>`).join('');
@@ -379,6 +380,20 @@ function krText(x){
   names.forEach(en=>{const ko=krName(en);if(!ko)return;const re=new RegExp("(?<![A-Za-z'])"+en.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+"(?![A-Za-z'])",'g');t=t.replace(re,()=>{toks.push(ko);return '\u0001'+(toks.length-1)+'\u0002'})});
   return t.replace(/\u0001(\d+)\u0002/g,(_,i)=>toks[+i]);
 }
+function zones(){
+  const l=S.level,rows=ZN.rows,fil=S.o.zk||'all';
+  const seg=(v,t)=>`<button type="button" data-zk="${v}" aria-pressed="${fil===v}">${t}</button>`;
+  let out=`<div class="banner">와우 포에버 얼라이언스 기준 레벨 구간별 지역과 던전입니다(wowf.io 레벨별 지역). 현재 레벨 ${l}이 속한 구간을 펼쳐 두었습니다. 지역 이름 옆 숫자는 권장 레벨입니다.</div>
+  <div class="row" style="margin:12px 0"><div class="seg">${seg('all','전체')}${seg('z','지역')}${seg('d','던전')}</div></div>`;
+  for(let a=1;a<=60;a+=5){
+    const b=a+4,here=l>=a&&l<=b;
+    const list=rows.filter(r=>r[1]<=b&&r[2]>=a&&(fil==='all'||r[4]===fil)).sort((x,y)=>x[1]-y[1]||x[2]-y[2]);
+    if(!list.length)continue;
+    out+=`<details style="margin:8px 0"${here?' open':''}><summary style="cursor:pointer;padding:8px 0"><b>${a}–${b}레벨</b> ${here?'<span class="chip ok">현재</span> ':''}<span class="chip">${list.length}곳</span></summary>`+
+    list.map(r=>`<div class="card" style="margin-top:6px"><div class="row"><strong>${esc(r[0])}</strong><span class="chip">${r[1]===r[2]?r[1]:r[1]+'–'+r[2]}</span>${r[4]==='d'?'<span class="chip warn">던전</span>':''}</div>${r[3]?`<div class="meta muted">${esc(r[3])}</div>`:''}</div>`).join('')+`</details>`;
+  }
+  return out;
+}
 function macros(){
   const mine=(MC.classes[S.cls]||[]),cn=D().name;
   window.__MC={};
@@ -390,7 +405,7 @@ function macros(){
 }
 
 function render(){
-  const v={overview,talents,skills,allq,macros,items}[S.tab]();
+  const v={overview,talents,skills,allq,zones,macros,items}[S.tab]();
   $('#view').innerHTML=v;
   if(S.tab==='items')itemsList();
   document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===S.tab));
@@ -399,13 +414,14 @@ function render(){
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-tab],[data-cls],[data-build],[data-sb],[data-dqm],[data-mkr]');if(!t)return;
+  const t=e.target.closest('[data-tab],[data-cls],[data-build],[data-sb],[data-dqm],[data-mkr],[data-zk]');if(!t)return;
   if(t.dataset.tab){S.tab=t.dataset.tab;history.replaceState(null,'','#'+S.tab);render();window.scrollTo({top:0})}
   else if(t.dataset.cls&&!t.disabled){selectClass(t.dataset.cls)}
   else if(t.dataset.build){S.build=t.dataset.build;render()}
   else if(t.dataset.sb){S.o.sb=t.dataset.sb;render()}
   else if(t.dataset.dqm){S.o.dqm=t.dataset.dqm;render()}
   else if(t.dataset.mkr){S.o.mkr=t.dataset.mkr==='1';render()}
+  else if(t.dataset.zk){S.o.zk=t.dataset.zk;render()}
 });
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-copy]');if(!b)return;const txt=(window.__MC||{})[b.dataset.copy];if(txt==null)return;
   let ok=false;try{await navigator.clipboard.writeText(txt);ok=true}catch(_){try{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();ok=document.execCommand('copy');ta.remove()}catch(__){}}
