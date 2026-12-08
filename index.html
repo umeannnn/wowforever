@@ -191,7 +191,7 @@ const ALLTABS=[["overview","지금 할 일"],["talents","특성"],["skills","스
 let TABS=ALLTABS;
 let SHARED=null;let DQ=null;let MC=null;
 const S={classes:null,cls:'druid',data:null,level:10,tab:'overview',build:'tank',
-  o:{dq:'deadmines',dqq:'',up:false,mine:false,q:'',slot:'',armor:'',sb:'all',qup:false,qopen:false}};
+  o:{dg:'',dq:'deadmines',dqq:'',up:false,mine:false,q:'',slot:'',armor:'',sb:'all',qup:false,qopen:false}};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -344,7 +344,9 @@ function dungeons(){
 function armorCat(a){a=String(a);for(const k of ['천','가죽','사슬','판금'])if(a.startsWith(k))return k;return a.startsWith('미확인')?'미확인':'방어구 아님'}
 function itemsToolbar(){
   const all=D().items,slots=[...new Set(all.map(i=>i.slot))];
-  return `<div class="tools"><input type="search" id="iq" placeholder="아이템·던전 검색" value="${esc(S.o.q)}" aria-label="아이템 검색">
+  const mn={},ct={};all.forEach(i=>{ct[i.dungeon]=(ct[i.dungeon]||0)+1;const v=i.level||99;mn[i.dungeon]=Math.min(mn[i.dungeon]??99,v)});
+  const dgs=Object.keys(ct).sort((a,b)=>mn[a]-mn[b]||a.localeCompare(b,'ko')).map(k=>[k,ct[k]]);
+  return `<div class="tools"><select id="idg" aria-label="던전 선택"><option value="">모든 던전</option>${dgs.map(d=>`<option value="${esc(d[0])}" ${S.o.dg===d[0]?'selected':''}>${esc(d[0])} (${d[1]})</option>`).join('')}</select>
     <select id="islot" aria-label="부위"><option value="">모든 부위</option>${slots.map(s=>`<option ${S.o.slot===s?'selected':''}>${esc(s)}</option>`).join('')}</select>
     <select id="iarmor" aria-label="방어구 종류"><option value="">모든 종류</option>${['천','가죽','사슬','판금','방어구 아님','미확인'].filter(s=>all.some(i=>armorCat(i.armor)===s)).map(s=>`<option ${S.o.armor===s?'selected':''}>${s}</option>`).join('')}</select>
     <label><input type="checkbox" id="iup" ${S.o.up?'checked':''}> 개방 예정 던전 포함</label>
@@ -353,8 +355,8 @@ function itemsToolbar(){
 }
 function itemsList(){
   const l=S.level,q=S.o.q.trim().toLowerCase();
-  let list=D().items.filter(i=>(S.o.up||!isUp(i.dungeon))&&(!S.o.slot||i.slot===S.o.slot)&&(!S.o.armor||armorCat(i.armor)===S.o.armor)&&(!S.o.mine||!i.level||i.level<=l)
-    &&(!q||[i.ko,i.en,i.dungeon,i.drop].join(' ').toLowerCase().includes(q)));
+  let list=D().items.filter(i=>(S.o.dg?i.dungeon===S.o.dg:(S.o.up||!isUp(i.dungeon)))&&(!S.o.slot||i.slot===S.o.slot)&&(!S.o.armor||armorCat(i.armor)===S.o.armor)&&(!S.o.mine||!i.level||i.level<=l)
+    );
   list=list.slice().sort((a,b)=>(a.level||99)-(b.level||99));
   const hidden=D().items.filter(i=>isUp(i.dungeon)).length;
   $('#ilist').innerHTML=`<div class="muted" style="margin-bottom:8px">${list.length}개 표시${S.o.up?'':` · 개방 예정 던전 ${hidden}개는 숨김`} · 진영은 모두 얼라이언스 또는 양 진영 아이템입니다.</div>
@@ -458,12 +460,12 @@ document.addEventListener('input',e=>{
   const id=e.target.id;
   if(id==='lvlNum')setLevel(e.target.value);
   else if(id==='lvlRange')setLevel(e.target.value);
-  else if(id==='iq'){S.o.q=e.target.value;itemsList()}
   else if(id==='dqq'){S.o.dqq=e.target.value;const p=e.target.selectionStart;render();const n=$('#dqq');if(n){n.focus();n.setSelectionRange(p,p)}}
 });
 document.addEventListener('change',e=>{
   const id=e.target.id;
   if(id==='dqsel'){S.o.dq=e.target.value;render()}
+  else if(id==='idg'){S.o.dg=e.target.value;itemsList()}
   else if(id==='islot'){S.o.slot=e.target.value;itemsList()}
   else if(id==='iarmor'){S.o.armor=e.target.value;itemsList()}
   else if(id==='iup'){S.o.up=e.target.checked;itemsList()}
