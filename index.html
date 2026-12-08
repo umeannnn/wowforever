@@ -187,11 +187,11 @@ footer{margin-top:8px;font-size:13px;color:var(--muted)}
 </div>
 
 <script>
-const ALLTABS=[["overview","지금 할 일"],["talents","특성"],["skills","스킬"],["allq","던전 퀘스트"],["items","던전 아이템"],["zones","레벨링 지역"],["macros","매크로"]];
+const ALLTABS=[["overview","지금 할 일"],["talents","특성"],["skills","스킬"],["must","필수 보상 퀘스트"],["allq","던전 퀘스트"],["items","던전 아이템"],["zones","레벨링 지역"],["macros","매크로"]];
 let TABS=ALLTABS;
 let SHARED=null;let DQ=null;let MC=null;
 const S={classes:null,cls:'druid',data:null,level:10,tab:'overview',build:'dps',
-  o:{dg:'',dq:'deadmines',dqq:'',up:false,mine:false,q:'',slot:'',armor:'',sb:'all',qup:false,qopen:false}};
+  o:{mall:false,dqall:false,dg:'',dq:'deadmines',dqq:'',up:false,mine:false,q:'',slot:'',armor:'',sb:'all',qup:false,qopen:false}};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -214,6 +214,7 @@ async function boot(){
     await selectClass(S.cls);
   }catch(e){$('#view').innerHTML='<div class="empty">자료를 불러오지 못했습니다. 페이지를 새로고침해 주세요.</div>';console.error(e)}
 }
+let MH=null;async function ensureMH(){if(!MH){try{MH=await loadJSON('data/musthave.json')}catch(e){MH={classes:{}}}}}
 let ZN=null;async function ensureZN(){if(!ZN){try{ZN=await loadJSON('data/zones.json')}catch(e){ZN={rows:[]}}}}
 async function ensureMC(){if(!MC){try{MC=await loadJSON('data/macros.json')}catch(e){MC={notes:[],common:[],classes:{}}}}}
 async function ensureDQ(){if(!DQ){try{DQ=await loadJSON('data/dungeonq.json')}catch(e){DQ={dungeons:[],newnotes:[]}}}}
@@ -226,7 +227,7 @@ async function selectClass(id){
   S.build=S.data.builds[0].id;S.o.sb='all';
   const c=S.classes.classes.find(x=>x.id===id);document.documentElement.style.setProperty('--class',c.color);
   S.o.slot='';S.o.armor='';
-  await ensureDQ();await ensureMC();await ensureZN();renderClasses();renderTabs();render();
+  await ensureDQ();await ensureMC();await ensureZN();await ensureMH();renderClasses();renderTabs();render();
 }
 function renderClasses(){
   $('#classes').innerHTML=S.classes.classes.map(c=>`<button class="cls" type="button" data-cls="${c.id}" style="--c:${c.color}" aria-pressed="${c.id===S.cls}" ${c.ready?'':'disabled'}><i></i>${esc(c.name)}${c.ready?'':' <small>준비 중</small>'}</button>`).join('');
@@ -371,7 +372,10 @@ function items(){return itemsToolbar()}
 
 
 function allq(){
-  const ds=DQ.dungeons,sel=ds.find(d=>d.id===S.o.dq)||ds[0];
+  const allDs=DQ.dungeons,lvNow=S.level;
+  const ds=S.o.dqall?allDs:allDs.filter(d=>(d.min||1)<=lvNow);
+  if(S.o.dq!=='all'&&!ds.some(d=>d.id===S.o.dq)&&ds.length)S.o.dq=ds[0].id;
+  const sel=ds.find(d=>d.id===S.o.dq)||ds[0]||allDs[0];
   const q=S.o.dqq.trim().toLowerCase(),mode=S.o.dqm||'in';
   const list=S.o.dq==='all'?ds:[sel];
   const lv=r=>{const m=String(r[1]).match(/\d+/);return m?+m[0]:999};
@@ -396,6 +400,7 @@ function allq(){
   const seg=(v,t)=>`<button type="button" data-dqm="${v}" aria-pressed="${mode===v}">${t}</button>`;
   return `<div class="banner">메인 던전별 얼라이언스 퀘스트입니다. 던전 안에서 목표를 완료하는 퀘스트만 먼저 보여주고, 밖에서 해야 하는 선행 단계는 접힌 목록에 모았습니다. 영어 원문 이름 기준이며 한글명·좌표는 아직 없습니다. 선행 조건은 외부 가이드 기준이라 게임 내 실제와 다를 수 있습니다. 죽음의 폐광은 직접 확인한 내용(복면 퀘 = 데피아즈단 7단계 후)을 반영했습니다.</div>
   <div class="row" style="margin:12px 0"><div class="seg">${seg('in','인던 퀘스트')}${seg('out','밖 단계')}${seg('all','전체')}</div></div>
+  <div class="row" style="margin:12px 0"><label style="font-size:14px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="dqall" ${S.o.dqall?'checked':''}> 내 레벨(${lvNow})에 아직 못 들어가는 던전도 보기</label></div>
   <div class="row" style="margin:12px 0"><select id="dqsel" aria-label="던전 선택">${ds.map(d=>`<option value="${d.id}" ${d.id===S.o.dq?'selected':''}>${esc(d.name)}</option>`).join('')}<option value="all" ${S.o.dq==='all'?'selected':''}>전체 보기</option></select>
   <input id="dqq" type="search" placeholder="퀘스트·NPC 검색" value="${esc(S.o.dqq)}" style="flex:1;min-width:140px"></div>
   ${body}
@@ -423,6 +428,18 @@ function zones(){
   }
   return out;
 }
+function must(){
+  const l=S.level,cn=D().name,rows=((MH.classes||{})[S.cls]||[]).slice().sort((a,b)=>a.lv-b.lv);
+  const show=rows.filter(r=>S.o.mall||r.lv<=l+3);
+  const card=r=>`<div class="card" style="margin-top:8px"><div class="row"><strong>${esc(r.q)}</strong><span class="chip">퀘 ${r.lv}</span>${r.lv>l?'<span class="chip warn">아직 이른 레벨</span>':''}</div>
+    <div class="meta"><b>받는 곳</b> ${esc(r.where||'')}</div>${r.chain?`<div class="meta"><b>연계</b> ${esc(r.chain)}</div>`:''}
+    <div class="meta"><b>보상</b> ${(r.rewards||[]).map(x=>esc(x)).join(' / ')}</div>
+    <div class="meta"><b>왜 필수?</b> ${esc(r.why||'')}</div>
+    ${r.id?`<div class="meta"><a href="https://wowf.io/ko/quests/${r.id}" target="_blank" rel="noopener">wowf에서 보기 ↗</a></div>`:''}</div>`;
+  return `<div class="banner">${esc(cn)}에게 일반 퀘스트 보상으로 꼭 챙길 만한 아이템이 있는 퀘스트 모음입니다. 내 레벨(${l})보다 3레벨 이내까지 보여 줍니다.</div>
+  <div class="row" style="margin:12px 0"><label style="font-size:14px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="mall" ${S.o.mall?'checked':''}> 높은 레벨 퀘스트도 보기</label></div>
+  ${show.map(card).join('')||`<div class="empty">${rows.length?'지금 레벨에 해당하는 항목이 없습니다.':'아직 이 직업의 목록을 채우지 못했습니다. wowf 퀘스트 보상 자료로 채우는 중입니다.'}<br><a href="https://wowf.io/ko/quests" target="_blank" rel="noopener">wowf 퀘스트 도감 ↗</a></div>`}`;
+}
 function macros(){
   const mine=(MC.classes[S.cls]||[]),cn=D().name;
   window.__MC={};
@@ -434,7 +451,7 @@ function macros(){
 }
 
 function render(){
-  const v={overview,talents,skills,allq,zones,macros,items}[S.tab]();
+  const v={overview,talents,skills,must,allq,zones,macros,items}[S.tab]();
   $('#view').innerHTML=v;
   if(S.tab==='items')itemsList();
   document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===S.tab));
@@ -465,6 +482,8 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
   const id=e.target.id;
   if(id==='dqsel'){S.o.dq=e.target.value;render()}
+  else if(id==='mall'){S.o.mall=e.target.checked;render()}
+  else if(id==='dqall'){S.o.dqall=e.target.checked;render()}
   else if(id==='idg'){S.o.dg=e.target.value;itemsList()}
   else if(id==='islot'){S.o.slot=e.target.value;itemsList()}
   else if(id==='iarmor'){S.o.armor=e.target.value;itemsList()}
