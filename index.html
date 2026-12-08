@@ -1,3 +1,5 @@
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1c5bb8">
 <title>포에버 레벨링 노트</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Noto+Sans+KR:wght@400;500;700&display=swap">
@@ -124,7 +126,31 @@ a{color:var(--accent)}
 .empty{padding:24px;text-align:center;color:var(--muted)}
 footer{margin-top:8px;font-size:13px;color:var(--muted)}
 @media (max-width:520px){
-  h1{font-size:22px}
+  body{font-size:15px;padding-bottom:calc(32px + env(safe-area-inset-bottom,0px))}
+  header{padding-block:12px 6px;gap:8px}
+  .eyebrow{font-size:11px}
+  h1{font-size:20px}
+  .theme{padding:8px 10px;min-height:40px}
+  .cls{min-height:40px}
+  .levelbar{padding-block:6px}
+  .levelin{gap:8px;flex-wrap:nowrap}
+  .levelin label{display:none}
+  .lvl button{width:40px;height:40px}
+  .lvl input[type=number]{width:52px;height:40px;font-size:17px}
+  .levelin input[type=range]{flex:1 1 auto;min-width:0;height:32px}
+  nav.tabs{margin-top:4px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  nav.tabs::-webkit-scrollbar{display:none}
+  .tab{min-height:42px;padding:8px 13px;scroll-snap-align:center}
+  main{padding-top:12px;gap:14px}
+  .card{padding:12px}
+  .grid2{grid-template-columns:1fr}
+  details.dg>summary,details>summary{min-height:44px}
+  .btn{min-height:40px;padding:8px 14px}
+  .seg button{padding:10px 14px;min-height:42px}
+  .tools select,.tools input[type=search]{min-height:42px;font-size:16px;flex:1 1 100%}
+  input[type=number],input[type=search],select{font-size:16px}
+  .pair{grid-template-columns:76px 1fr}
+  pre{font-size:12px!important}
   .li{grid-template-columns:62px minmax(0,1fr)}
   .li .pts{grid-column:2;text-align:left}
 }
@@ -352,7 +378,8 @@ function allq(){
     <div class="meta"><b>선행</b> ${/^(없음|-)/.test(r[3])?esc(r[3]):'<span class="chip warn wrap">'+esc(r[3])+'</span>'}</div>
     <div class="meta"><b>목표</b> ${esc(r[4])}</div>
     <div class="meta"><b>완료</b> ${esc(r[5])}</div>
-    ${r[6]?`<div class="meta muted">${esc(r[6])}</div>`:''}</div>`;
+    ${r[6]?`<div class="meta muted">${esc(r[6])}</div>`:''}
+    <div class="meta"><a href="https://wowf.io/ko/quests" target="_blank" rel="noopener">wowf에서 "${esc(r[0])}" 검색 ↗</a> <span class="muted">(한글명·좌표·보상)</span></div></div>`;
   const mini=r=>`<li><b>${esc(r[0])}</b> <span class="muted">Lv ${esc(r[1])} · ${esc(r[2])} · 선행: ${esc(r[3])} · ${esc(r[4])}</span></li>`;
   const hit=r=>!q||r.join(' ').toLowerCase().includes(q);
   const body=list.map(d=>{
@@ -383,7 +410,7 @@ function krText(x){
 function zones(){
   const l=S.level,rows=ZN.rows,fil=S.o.zk||'all';
   const seg=(v,t)=>`<button type="button" data-zk="${v}" aria-pressed="${fil===v}">${t}</button>`;
-  let out=`<div class="banner">와우 포에버 얼라이언스 기준 레벨 구간별 지역과 던전입니다(wowf.io 레벨별 지역). 현재 레벨 ${l}이 속한 구간을 펼쳐 두었습니다. 지역 이름 옆 숫자는 권장 레벨입니다.</div>
+  let out=`<div class="banner">와우 포에버 얼라이언스 기준 레벨 구간별 지역과 던전입니다(wowf.io 레벨별 지역). 현재 레벨 ${l}이 속한 구간을 펼쳐 두었습니다. 지역 이름 옆 숫자는 권장 레벨입니다. <a href="https://wowf.io/ko/level-up/zones" target="_blank" rel="noopener">wowf 레벨별 지역 원문 ↗</a></div>
   <div class="row" style="margin:12px 0"><div class="seg">${seg('all','전체')}${seg('z','지역')}${seg('d','던전')}</div></div>`;
   for(let a=1;a<=60;a+=5){
     const b=a+4,here=l>=a&&l<=b;
@@ -401,7 +428,7 @@ function macros(){
     <div class="meta">${esc(r.d)}</div><pre style="margin:8px 0 0;padding:10px;border-radius:8px;background:var(--surface2);white-space:pre-wrap;word-break:break-all;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace">${esc(r.x)}</pre><div class="meta muted">${r.x.length}/255자</div></div>`};
   return `<div class="banner">${MC.notes.map(esc).join('<br>')}</div>
   <h3 style="margin:18px 0 4px">${esc(cn)} 매크로 <span class="chip">${mine.length}개</span></h3>${mine.map((r,i)=>card(r,'c'+i)).join('')||'<div class="empty">준비 중입니다.</div>'}
-  <div class="meta muted" style="margin-top:14px">출처: wowf.io 한국어 매크로 (와우 포에버)</div>`;
+  <div class="meta muted" style="margin-top:14px">출처: wowf.io 한국어 매크로 (와우 포에버) · <a href="https://wowf.io/ko/macros/${esc(S.cls)}" target="_blank" rel="noopener">wowf에서 ${esc(cn)} 매크로 전체 보기 ↗</a> · <a href="https://wowf.io/ko/spellbook/${esc(S.cls)}" target="_blank" rel="noopener">스킬북 ↗</a></div>`;
 }
 
 function render(){
