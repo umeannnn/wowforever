@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1c5bb8">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -89,6 +89,7 @@ ul.plain{margin:6px 0 0;padding-left:18px}
 .pair dt{color:var(--muted);font-size:13px}
 .pair dd{margin:0;min-width:0;overflow-wrap:anywhere}
 
+html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .specbar{display:flex;align-items:center;gap:10px;margin-top:10px}.specbar:empty{display:none}.speclab{font-size:13px;color:var(--muted);font-weight:600}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
 .seg button{border:0;background:transparent;padding:7px 16px;font-size:14px}
@@ -263,6 +264,19 @@ function dungeonIndex(){
 function buildSeg(){const b=D().builds;if(b.length<2)return '';return `<div class="seg" role="group" aria-label="빌드">${b.map(x=>`<button type="button" data-build="${x.id}" aria-pressed="${S.build===x.id}">${esc(x.name)}</button>`).join('')}</div>`}
 function treeChip(t){if(!t)return '';const all=[...new Set(D().builds.flatMap(b=>b.rows.map(r=>r[4])))];const i=all.indexOf(t);const k=i===0?'warn':i===1?'ok':'acc';return `<span class="chip ${k}">${esc(t)}</span>`}
 
+const WOWD='https://wowf.io/ko/dungeons/';
+function dgTimeline(l){
+  const all=(DQ.dungeons||[]).map(d=>{const r=parseRange(d.range)||[d.min||1,d.min||1];return{...d,a:r[0],b:r[1]}}).sort((x,y)=>x.a-y.a||x.b-y.b);
+  const now=all.filter(d=>l>=d.a&&l<=d.b),soon=all.filter(d=>d.a>l&&d.a<=l+5),past=all.filter(d=>d.b<l&&d.b>=l-4);
+  const row=(d,tag)=>`<div class="row" style="gap:8px;flex-wrap:wrap"><a href="${WOWD+esc(d.id)}" target="_blank" rel="noopener"><b>${esc(d.name)}</b></a><span class="chip mono">Lv ${esc(d.range)}</span>${tag||''}<span class="muted">퀘스트 ${(d.q||[]).length}개</span></div>`;
+  const sm=all.some(d=>d.id==='scarlet-monastery')&&[...now,...soon,...past].some(d=>d.id==='scarlet-monastery');
+  return `<section class="card stack"><h3>레벨별 던전 · Lv ${l}</h3>
+    ${now.length?`<div class="k">지금 레벨에 맞음</div>`+now.map(d=>row(d,'<span class="chip ok">지금</span>')).join(''):'<div class="muted">지금 레벨 범위에 맞는 던전이 없습니다.</div>'}
+    ${soon.length?`<div class="k">곧 갈 수 있음 (5레벨 이내)</div>`+soon.map(d=>row(d,'<span class="chip">+'+(d.a-l)+'레벨</span>')).join(''):''}
+    ${past.length?`<div class="k">레벨이 넘어선 던전 (퀘스트·아이템용)</div>`+past.map(d=>row(d,'')).join(''):''}
+    ${sm?'<div class="muted" style="font-size:13px">붉은십자군 수도원은 묘지·도서관·무기고·대성당 4개 윙입니다. 윙별 권장 레벨은 wowf 던전 페이지에서 확인하세요(자료 보강 예정).</div>':''}
+    <div class="muted" style="font-size:13px">범위는 wowf 던전 퀘스트 자료 기준이며, 이름을 누르면 wowf 던전 페이지가 열립니다. 전체 목록은 “던전 퀘스트”·“던전 아이템” 탭에서 볼 수 있습니다.</div></section>`;
+}
 function overview(){
   const l=S.level,g=phaseFor(l),b=D().builds.find(x=>x.id===S.build);
   const t=b.rows.find(r=>l>=r[0]&&l<=r[1]);
@@ -284,10 +298,7 @@ function overview(){
       ${learned.length?learned.map(s=>`<div><b>${esc(s[1])}</b> ${treeChip(s[2])}<div class="sub muted">${esc(s[3])}</div></div>`).join(''):'<div class="muted">이 레벨에 새로 열리는 스킬은 없습니다.</div>'}
       ${nextSLv?`<div class="sub muted">다음 스킬은 ${nextSLv}레벨: ${esc(nextS.filter(s=>s[0]===nextSLv).map(s=>s[1]).join(', '))}</div>`:''}</section>
   </div>
-  <section class="card stack"><h3>지금 갈 만한 던전</h3>
-    ${dg.length?dg.map(d=>{const open=d.qs.filter(q=>q.accept<=l).length;return `<div class="row"><b>${esc(d.name)}</b><span class="chip mono">Lv ${esc(d.label)}</span><span class="muted">받을 수 있는 퀘스트 ${open}/${d.qs.length}개</span></div>`}).join(''):'<div class="muted">지금 레벨에 맞는 던전이 없습니다.</div>'}
-    ${nextDg&&!dg.length?`<div class="muted">다음 던전: ${esc(nextDg.name)} (Lv ${esc(nextDg.label)})</div>`:''}
-    <div class="muted" style="font-size:13px">${esc(D().tips.dungeons)}</div></section>
+  ${dgTimeline(l)}
   <section class="stack"><h2>레벨 구간별 공략</h2>
     <div class="list">${D().guide.map(g=>{const r=parseRange(g[0]);const cur=g===phaseFor(l);return `<div class="li ${cur?'cur':''}" style="grid-template-columns:76px minmax(0,1fr)"><div class="lv">${esc(g[0])}</div><div style="min-width:0"><div>${esc(g[1])}</div>${g[2]?`<div class="sub">던전 · ${esc(g[2])}</div>`:''}<div class="sub">${esc(g[3])}</div></div></div>`}).join('')}</div></section>
   <section class="card stack"><h3>전 구간 요령</h3><div>${esc(D().tips.zones)}</div><div>${esc(D().tips.memo)}</div></section>
