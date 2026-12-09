@@ -1,3 +1,4 @@
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1c5bb8">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -86,6 +87,7 @@ ul.plain{margin:6px 0 0;padding-left:18px}
 .pair dt{color:var(--muted);font-size:13px}
 .pair dd{margin:0;min-width:0;overflow-wrap:anywhere}
 
+.specbar{display:flex;align-items:center;gap:10px;margin-top:10px}.specbar:empty{display:none}.speclab{font-size:13px;color:var(--muted);font-weight:600}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
 .seg button{border:0;background:transparent;padding:7px 16px;font-size:14px}
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);font-weight:700}
@@ -170,6 +172,7 @@ footer{margin-top:8px;font-size:13px;color:var(--muted)}
       <button class="theme" id="themeBtn" type="button">테마 전환</button>
     </div>
     <div class="classes" id="classes" role="group" aria-label="직업 선택"></div>
+    <div class="specbar" id="specbar"></div>
   </header>
 
   <div class="levelbar">
@@ -232,7 +235,9 @@ async function selectClass(id){
   S.o.slot='';S.o.armor='';
   await ensureDQ();await ensureMC();await ensureZN();await ensureMH();renderClasses();renderTabs();render();
 }
+function renderSpecs(){const b=S.data&&S.data.builds||[];$('#specbar').innerHTML=b.length<2?'':'<span class="speclab">특성</span>'+buildSeg()}
 function renderClasses(){
+  renderSpecs();
   $('#classes').innerHTML=S.classes.classes.map(c=>`<button class="cls" type="button" data-cls="${c.id}" style="--c:${c.color}" aria-pressed="${c.id===S.cls}" ${c.ready?'':'disabled'}><i></i>${esc(c.name)}${c.ready?'':' <small>준비 중</small>'}</button>`).join('');
 }
 function renderTabs(){
@@ -263,7 +268,7 @@ function overview(){
   return `
   <section class="card now">
     <div class="row" style="justify-content:space-between"><div><div class="k">현재 · ${esc(D().name)}${D().race?' · '+esc(D().race):''}</div><div class="big">Lv ${l}</div></div>
-      ${buildSeg()}</div>
+      </div>
     ${g?`<dl class="pair" style="margin:0"><dt>구간</dt><dd><b class="mono">${esc(g[0])}</b> 레벨</dd><dt>추천 지역</dt><dd>${esc(g[1])}</dd><dt>던전</dt><dd>${esc(g[2]||'없음')}</dd><dt>메모</dt><dd>${esc(g[3])}</dd></dl>`:''}
   </section>
   <div class="grid2">
@@ -289,7 +294,7 @@ function talents(){
   const rws=b.rows.map(r=>{cum+=r[3];trees[r[4]]=(trees[r[4]]||0)+r[3];const s=clamp(l-r[0]+1,0,r[3]);spent[r[4]]=(spent[r[4]]||0)+s;return{s:r[0],e:r[1],n:r[2],p:r[3],t:r[4],c:cum}});
   return `
   <div class="banner">${esc(D().meta.warn||'')}</div>
-  <div class="row" style="justify-content:space-between">${buildSeg()}
+  <div class="row" style="justify-content:space-between"><span></span>
     <span class="muted">Lv ${l} 기준 사용 가능 <b class="mono">${avail}</b> / 51점</span></div>
   <div class="card bars">${Object.keys(trees).map(t=>`<div class="bar"><div class="lab"><span>${esc(t)}</span><span class="mono">${spent[t]} / ${trees[t]}</span></div><div class="track"><div class="fill" style="width:${trees[t]?spent[t]/trees[t]*100:0}%"></div></div></div>`).join('')}</div>
   <div class="list">${rws.map(r=>{const st=l>r.e?'done':(l>=r.s?'cur':'');return `<div class="li ${st}"><div class="lv">${r.s===r.e?r.s:r.s+'–'+r.e}</div><div style="min-width:0"><b>${esc(r.n)}</b> ${treeChip(r.t)}</div><div class="pts">${r.p}점 · 누적 ${r.c}</div></div>`}).join('')}</div>`;
@@ -466,7 +471,7 @@ document.addEventListener('click',e=>{
   const t=e.target.closest('[data-tab],[data-cls],[data-build],[data-sb],[data-dqm],[data-mkr],[data-zk]');if(!t)return;
   if(t.dataset.tab){S.tab=t.dataset.tab;history.replaceState(null,'','#'+S.tab);render();window.scrollTo({top:0})}
   else if(t.dataset.cls&&!t.disabled){selectClass(t.dataset.cls)}
-  else if(t.dataset.build){S.build=t.dataset.build;render()}
+  else if(t.dataset.build){S.build=t.dataset.build;renderSpecs();render()}
   else if(t.dataset.sb){S.o.sb=t.dataset.sb;render()}
   else if(t.dataset.dqm){S.o.dqm=t.dataset.dqm;render()}
   else if(t.dataset.mkr){S.o.mkr=t.dataset.mkr==='1';render()}
