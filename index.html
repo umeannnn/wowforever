@@ -6,7 +6,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <title>포에버 레벨링 노트</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" onload="this.onload=null;this.rel='stylesheet'" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Noto+Sans+KR:wght@400;500;700&display=swap"></noscript>
 <style>
 /* Layout: a sticky level bar drives every tab. Class chips at the top are the extension point:
    each class is one data/<id>.json file listed in data/classes.json. */
@@ -206,7 +208,12 @@ function parseRange(t){const m=String(t).match(/(\d+)\s*[–-]\s*(\d+)/);if(m)re
 const isUp=s=>String(s).includes('개방 예정');
 const clean=s=>String(s).replace(/\s*\((개방 예정|세트)\)/,'');
 
-async function loadJSON(p){const r=await fetch(p);if(!r.ok)throw new Error(p+' '+r.status);return r.json()}
+const _tx=new Map();
+function fetchText(p){if(!_tx.has(p))_tx.set(p,fetch(p).then(r=>{if(!r.ok)throw new Error(p+' '+r.status);return r.text()}).catch(e=>{_tx.delete(p);throw e}));return _tx.get(p)}
+async function loadJSON(p){return JSON.parse(await fetchText(p))}
+/* 시작하자마자 필요한 자료를 한꺼번에 요청(순차 요청 대기 제거) */
+(function(){let c=null;try{c=localStorage.getItem('cls')}catch(e){}
+  ['classes','dungeonq','macros','zones','musthave',c||'druid'].forEach(n=>fetchText('data/'+n+'.json').catch(()=>{}));})();
 function rows(t){return t.rows.map(r=>Object.fromEntries(t.cols.map((c,i)=>[c,r[i]])))}
 
 async function boot(){
@@ -233,7 +240,7 @@ async function selectClass(id){
   S.build=S.data.builds[0].id;S.o.sb='all';
   const c=S.classes.classes.find(x=>x.id===id);document.documentElement.style.setProperty('--class',c.color);
   S.o.slot='';S.o.armor='';
-  await ensureDQ();await ensureMC();await ensureZN();await ensureMH();renderClasses();renderTabs();render();
+  await Promise.all([ensureDQ(),ensureMC(),ensureZN(),ensureMH()]);renderClasses();renderTabs();render();
 }
 function renderSpecs(){const b=S.data&&S.data.builds||[];$('#specbar').innerHTML=b.length<2?'':'<span class="speclab">특성</span>'+buildSeg()}
 function renderClasses(){
@@ -243,7 +250,7 @@ function renderClasses(){
 function renderTabs(){
   $('#tabs').innerHTML=TABS.map(([id,n])=>`<button class="tab" role="tab" type="button" data-tab="${id}" aria-selected="${id===S.tab}">${n}</button>`).join('');
 }
-function setLevel(n){S.level=clamp(parseInt(n)||1,1,60);store.set('lvl',S.level);$('#lvlNum').value=S.level;$('#lvlRange').value=S.level;render()}
+let _lvT=0;function setLevel(n){S.level=clamp(parseInt(n)||1,1,60);$('#lvlNum').value=S.level;$('#lvlRange').value=S.level;cancelAnimationFrame(_lvT);_lvT=requestAnimationFrame(()=>{store.set('lvl',S.level);render()})}
 
 /* ---------- views ---------- */
 const D=()=>S.data;
@@ -508,5 +515,7 @@ $('#themeBtn').onclick=()=>{
 };
 window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TABS.some(t=>t[0]===h)&&h!==S.tab){S.tab=h;render()}});
 $('#lvlNum').value=S.level;$('#lvlRange').value=S.level;
-boot().then(()=>{$('#lvlNum').value=S.level;$('#lvlRange').value=S.level});
+boot().then(()=>{$('#lvlNum').value=S.level;$('#lvlRange').value=S.level;
+  /* 첫 화면 이후 한가할 때 다른 직업 자료를 미리 받아 직업 전환을 즉시 */
+  const idle=window.requestIdleCallback||(f=>setTimeout(f,1500));idle(()=>{try{S.classes.classes.filter(c=>c.ready).forEach(c=>fetchText('data/'+c.id+'.json').catch(()=>{}));fetchText('data/quests.json').catch(()=>{})}catch(e){}})});
 </script>
