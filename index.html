@@ -482,10 +482,10 @@ function finalQuests(dd){
 function chainBlock(q){
   const fl=(q.fl||[]).filter(f=>f.f!=='h');if(fl.length<2)return '';
   const me=fl.findIndex(f=>f.id===q.id);
-  return `<div class="meta"><b>연계 퀘스트 순서</b> <span class="muted">(${fl.length}단계 · 이 퀘스트는 ${me+1}번째)</span></div>
+  return `<div class="meta"><b>연계 퀘스트 순서</b></div>
     <div class="list" style="margin-top:2px">${fl.map((f,i)=>{const o=Q2.q[f.id];const cur=f.id===q.id;
       const start=o?(o.st&&o.st.start||[]).flatMap(b=>b.p)[0]:null;
-      return `<details class="dg" ${cur?'open':''} style="margin-top:4px"><summary><span class="mono">${i+1}.</span> <span class="nm">${esc(f.name)}</span><span class="chip mono">Lv ${f.lv}</span>${cur?'<span class="chip ok">이 퀘스트</span>':i<me?'<span class="chip">선행</span>':'<span class="chip">후속</span>'}</summary>
+      return `<details class="dg" ${cur?'open':''} style="margin-top:4px"><summary><span class="nm">${esc(f.name)}</span><span class="chip mono">Lv ${f.lv}</span>${cur?'<span class="chip ok">이 퀘스트</span>':i<me?'<span class="chip">선행</span>':'<span class="chip">후속</span>'}</summary>
         <div style="padding:4px 14px 10px;display:flex;flex-direction:column;gap:4px"><div class="meta">${esc(f.text||'-')}</div>${start&&!cur?`<div class="meta"><b>받는 곳</b> ${pl(start)}</div>`:''}<div class="meta"><a href="${WOWF}/quests/${f.id}" target="_blank" rel="noopener">wowf에서 보기 ↗</a></div></div></details>`}).join('')}</div>`;
 }
 function allq(){
