@@ -1,9 +1,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#1c5bb8">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1c5bb8">
 <title>포에버 레벨링 노트</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -200,7 +200,7 @@ const ALLTABS=[["overview","지금 할 일"],["talents","특성"],["skills","스
 let TABS=ALLTABS;
 let SHARED=null;let DQ=null;let MC=null;
 const S={classes:null,cls:'druid',data:null,level:10,tab:'overview',build:'dps',
-  o:{mall:false,dqall:false,dg:'',dq:'deadmines',dqq:'',up:false,mine:false,q:'',slot:'',armor:'',sb:'all',qup:false,qopen:false}};
+  o:{dq2:'',wear:false,rec:false,role:'',mall:false,dqall:false,dg:'',dq:'deadmines',dqq:'',up:false,mine:false,q:'',slot:'',armor:'',sb:'all',qup:false,qopen:false}};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -241,7 +241,7 @@ async function selectClass(id){
   S.build=S.data.builds[0].id;S.o.sb='all';
   const c=S.classes.classes.find(x=>x.id===id);document.documentElement.style.setProperty('--class',c.color);
   S.o.slot='';S.o.armor='';
-  await Promise.all([ensureDQ(),ensureMC(),ensureZN(),ensureMH()]);renderClasses();renderTabs();render();
+  await Promise.all([ensureDQ(),ensureMC(),ensureZN(),ensureMH(),ensureW()]);renderClasses();renderTabs();render();
 }
 function renderSpecs(){const b=S.data&&S.data.builds||[];$('#specbar').innerHTML=b.length<2?'':'<span class="speclab">특성</span>'+buildSeg()}
 function renderClasses(){
@@ -266,16 +266,13 @@ function treeChip(t){if(!t)return '';const all=[...new Set(D().builds.flatMap(b=
 
 const WOWD='https://wowf.io/ko/dungeons/';
 function dgTimeline(l){
-  const WG=[['graveyard','묘지'],['library','도서관'],['armory','무기고'],['cathedral','대성당']];
-  const all=(DQ.dungeons||[]).flatMap(d=>d.id==='scarlet-monastery'?WG.map(w=>({...d,id:'scarlet-monastery-'+w[0],name:'붉은십자군 수도원 · '+w[1],wing:1,q:null})):[d]).map(d=>{const r=parseRange(d.range)||[d.min||1,d.min||1];return{...d,a:r[0],b:r[1]}}).sort((x,y)=>x.a-y.a||x.b-y.b);
+  const all=((Q2&&Q2.d)||[]).map(d=>({...d,a:d.lo,b:d.hi,range:d.lo+'–'+d.hi})).sort((x,y)=>x.a-y.a||x.b-y.b);
   const now=all.filter(d=>l>=d.a&&l<=d.b),soon=all.filter(d=>d.a>l&&d.a<=l+5),past=all.filter(d=>d.b<l&&d.b>=l-4);
-  const row=(d,tag)=>`<div class="row" style="gap:8px;flex-wrap:wrap"><a href="${WOWD+esc(d.id)}/quests" target="_blank" rel="noopener"><b>${esc(d.name)}</b></a><span class="chip mono">Lv ${esc(d.range)}</span>${tag||''}${d.wing?'<span class="muted">윙별 레벨 확인 예정</span>':`<span class="muted">퀘스트 ${(d.q||[]).length}개</span>`}</div>`;
-  const sm=[...now,...soon,...past].some(d=>d.wing);
+  const row=(d,tag)=>`<div class="row" style="gap:8px;flex-wrap:wrap"><a href="${WOWD+esc(d.s)}/quests" target="_blank" rel="noopener"><b>${esc(d.n)}</b></a><span class="chip mono">Lv ${esc(d.range)}</span>${d.up?'<span class="chip warn">개방 예정</span>':''}${tag||''}<span class="muted">퀘스트 ${(d.q||[]).length}개</span></div>`;
   return `<section class="card stack"><h3>레벨별 던전 · Lv ${l}</h3>
     ${now.length?`<div class="k">지금 레벨에 맞음</div>`+now.map(d=>row(d,'<span class="chip ok">지금</span>')).join(''):'<div class="muted">지금 레벨 범위에 맞는 던전이 없습니다.</div>'}
     ${soon.length?`<div class="k">곧 갈 수 있음 (5레벨 이내)</div>`+soon.map(d=>row(d,'<span class="chip">+'+(d.a-l)+'레벨</span>')).join(''):''}
-    ${past.length?`<div class="k">레벨이 넘어선 던전 (퀘스트·아이템용)</div>`+past.map(d=>row(d,'')).join(''):''}
-    ${sm?'<div class="muted" style="font-size:13px">수도원 윙별 권장 레벨은 아직 없어 전체 범위(31–42)로 표시합니다.</div>':''}</section>`;
+    ${past.length?`<div class="k">레벨이 넘어선 던전 (퀘스트·아이템용)</div>`+past.map(d=>row(d,'')).join(''):''}</section>`;
 }
 function overview(){
   const l=S.level,g=phaseFor(l),b=D().builds.find(x=>x.id===S.build);
@@ -366,70 +363,163 @@ function dungeons(){
       <div class="n">${esc(q.faction)} · ${questWhere(q)}${q.memo?' · '+esc(q.memo):''} · <a href="https://wowf.io/ko/quests/${q.id}" target="_blank" rel="noopener">wowf 지도 ↗</a></div></div>`).join(''):'<div class="empty">조건에 맞는 퀘스트가 없습니다.</div>'}</details>`}).join('')}`;
 }
 
-function armorCat(a){a=String(a);for(const k of ['천','가죽','사슬','판금'])if(a.startsWith(k))return k;return a.startsWith('미확인')?'미확인':'방어구 아님'}
-function itemsToolbar(){
-  const all=D().items,slots=[...new Set(all.map(i=>i.slot))];
-  const mn={},ct={};all.forEach(i=>{ct[i.dungeon]=(ct[i.dungeon]||0)+1;const v=i.level||99;mn[i.dungeon]=Math.min(mn[i.dungeon]??99,v)});
-  const dgs=Object.keys(ct).sort((a,b)=>mn[a]-mn[b]||a.localeCompare(b,'ko')).map(k=>[k,ct[k]]);
-  return `<div class="tools"><select id="idg" aria-label="던전 선택"><option value="">모든 던전</option>${dgs.map(d=>`<option value="${esc(d[0])}" ${S.o.dg===d[0]?'selected':''}>${esc(d[0])} (${d[1]})</option>`).join('')}</select>
+/* ---------- wowf 아이템·던전 퀘스트 (data/loot.json, items.json, dq2.json) ---------- */
+let LT=null,IT=null,Q2=null,BS={};
+async function ensureW(){
+  if(!LT){try{LT=await loadJSON('data/loot.json')}catch(e){LT={d:[]}}}
+  if(!IT){try{IT=await loadJSON('data/items.json')}catch(e){IT={}}}
+  if(!Q2){try{Q2=await loadJSON('data/dq2.json')}catch(e){Q2={d:[],q:{}}}}
+  try{BS=await loadJSON('data/bis.json')}catch(e){BS={}}
+}
+const WOWF='https://wowf.io/ko';
+const CK={warrior:'전사',paladin:'성기사',hunter:'사냥꾼',rogue:'도적',priest:'사제',shaman:'주술사',mage:'마법사',warlock:'흑마법사',druid:'드루이드'};
+const RULES={
+  warrior:{ar:['천','가죽','사슬','판금'],wp:{'도끼':2,'도검':2,'단검':1,'둔기':2,'장창':2,'지팡이':2,'장착 무기':1,'활':1,'총':1,'석궁':1,'투척 무기':1},sh:1,off:0},
+  paladin:{ar:['천','가죽','사슬','판금'],wp:{'도끼':2,'도검':2,'둔기':2,'장창':2},sh:1,off:1,relic:['성서','성물']},
+  hunter:{ar:['천','가죽','사슬'],wp:{'도끼':2,'도검':2,'단검':1,'장창':2,'지팡이':2,'장착 무기':1,'활':1,'총':1,'석궁':1,'투척 무기':1},sh:0,off:0},
+  rogue:{ar:['천','가죽'],wp:{'도검':1,'단검':1,'둔기':1,'장착 무기':1,'활':1,'총':1,'석궁':1,'투척 무기':1},sh:0,off:0},
+  priest:{ar:['천'],wp:{'단검':1,'둔기':1,'지팡이':2,'마법봉':1},sh:0,off:1},
+  shaman:{ar:['천','가죽','사슬'],wp:{'도끼':2,'둔기':2,'단검':1,'지팡이':2,'장착 무기':1},sh:1,off:1,relic:['토템']},
+  mage:{ar:['천'],wp:{'단검':1,'도검':1,'지팡이':2,'마법봉':1},sh:0,off:1},
+  warlock:{ar:['천'],wp:{'단검':1,'도검':1,'지팡이':2,'마법봉':1},sh:0,off:1},
+  druid:{ar:['천','가죽'],wp:{'단검':1,'둔기':2,'지팡이':2,'장창':2,'장착 무기':1},sh:0,off:1,relic:['우상']}
+};
+const SPECK={warrior:['arms','fury','protection'],paladin:['holy','protection','retribution'],hunter:['beast-mastery','marksmanship','survival'],rogue:['assassination','combat','subtlety'],priest:['discipline','holy','shadow'],shaman:['elemental','enhancement','restoration'],mage:['arcane','fire','frost'],warlock:['affliction','demonology','destruction'],druid:['feral-dps','balance','restoration','feral-tank']};
+const DBUILD={dps:'feral-dps',balance:'balance',resto:'restoration',tank:'feral-tank'};
+function spName(k){return (SPN[k]||k)}
+function curRole(){
+  const sp=SPECK[S.cls]||[];if(S.cls==='druid'&&DBUILD[S.build])return DBUILD[S.build];
+  if(sp.includes(S.build))return S.build;
+  return sp[0]||'';
+}
+/* 아이템이 wowf BiS(부위별 순위)에 오른 역할과 순위만 표시. 내가 계산한 추천은 쓰지 않음 */
+function bisOf(it){const out=[];(SPECK[S.cls]||[]).forEach(k=>{const r=(BS[S.cls+'/'+k]||{})[it.id];if(r)out.push([k,r])});return out}
+function roleTags(it){return bisOf(it).map(x=>x[0])}
+function wearable(it){
+  const r=RULES[S.cls];if(!r)return true;
+  if(it.cl&&it.cl.indexOf(CK[S.cls])<0)return false;
+  const ty=it.ty;if(!ty)return true;
+  if(['천','가죽','사슬','판금'].includes(ty)){if(it.sl==='등')return true;return r.ar.includes(ty)}
+  if(ty==='방패')return !!r.sh;
+  if(ty==='보조장비')return !!r.off;
+  if(['성서','성물','우상','토템'].includes(ty))return (r.relic||[]).includes(ty);
+  const w=r.wp[ty];if(!w)return false;
+  if(it.sl==='양손'&&w<2)return false;
+  return true;
+}
+function statLine(it){
+  const p=[];(it.st||[]).forEach(([k,n])=>p.push(k+' +'+n));
+  if(it.ar)p.push('방어도 '+it.ar);if(it.bl)p.push('방어 '+it.bl);
+  return p.join(' · ');
+}
+function iconImg(it,sz){
+  const s=sz||36,qc=['','#9d9d9d','#1eff00','#0070dd','#a335ee','#ff8000'][it.q]||'#888';
+  return it.ic?`<img src="https://wowf.io/icons/items/${esc(it.ic)}.jpg" alt="" width="${s}" height="${s}" loading="lazy" style="border-radius:6px;border:2px solid ${qc};flex:none;background:var(--surface2)" onerror="this.style.visibility='hidden'">`:`<span style="width:${s}px;height:${s}px;flex:none"></span>`;
+}
+function itemRow(it,extra){
+  const role=curRole(),bo=bisOf(it),star=bo.find(x=>x[0]===role);
+  const w=it.w?`<div class="meta">${it.w[0]}–${it.w[1]} 피해 · 속도 ${Number(it.w[2]).toFixed(2)} · <b>DPS ${it.w[3]}</b></div>`:'';
+  const ef=(it.ef||[]).map(t=>`<div class="meta" style="color:var(--ok)">${esc(t)}</div>`).join('');
+  return `<div class="item2" style="display:flex;gap:10px;padding:10px 14px;border-top:1px solid var(--line)">
+    ${iconImg(it)}
+    <div style="min-width:0;flex:1">
+      <div class="row" style="gap:6px"><a href="${WOWF}/items/${it.id}" target="_blank" rel="noopener" style="font-weight:700;text-decoration:none">${esc(it.n)}</a>${star?'<span class="chip ok">★ wowf BiS '+esc(spName(role))+' '+star[1]+'순위</span>':''}</div>
+      <div class="meta"><span class="chip">${esc(it.sl||'기타')}</span>${it.ty?`<span class="chip">${esc(it.ty)}</span>`:''}<span class="chip mono">템렙 ${it.il||'-'}</span>${it.rl?`<span class="chip mono">착용 ${it.rl}</span>`:''}${it.set?`<span class="chip warn">세트</span>`:''}</div>
+      ${w}${statLine(it)?`<div class="meta">${esc(statLine(it))}</div>`:''}${ef}
+      <div class="meta">${bo.filter(x=>x[0]!==role).map(x=>`<span class="chip acc">BiS ${esc(spName(x[0]))} ${x[1]}순위</span>`).join(' ')}${extra||''}</div>
+    </div></div>`;
+}
+function roleSel(){return `<span class="chip acc">BiS 기준: ${esc(spName(curRole()))} (지금 할 일 탭의 빌드 선택에 따라 바뀜)</span>`}
+function items(){
+  if(!LT||!IT)return '<div class="empty">불러오는 중…</div>';
+  const ds=(LT.d||[]).slice().sort((a,b)=>a.lo-b.lo);
+  const slots=[...new Set(ds.flatMap(d=>d.ids.map(i=>(IT[i]||{}).sl)).filter(Boolean))];
+  return `<div class="banner">★와 BiS 순위는 wowf 자료 그대로입니다. “착용 가능한 것만”은 일반 착용 규칙으로 거른 참고용입니다.</div>
+  <div class="tools" style="margin-top:12px"><select id="idg" aria-label="던전 선택"><option value="__all" ${S.o.dg==='__all'?'selected':''}>모든 던전 (느릴 수 있음)</option>${ds.map(d=>`<option value="${d.s}" ${effDg()===d.s?'selected':''}>${esc(d.n)} (${d.lo}–${d.hi}${d.up?' · 개방 예정':''})</option>`).join('')}</select>
+    ${roleSel()}
     <select id="islot" aria-label="부위"><option value="">모든 부위</option>${slots.map(s=>`<option ${S.o.slot===s?'selected':''}>${esc(s)}</option>`).join('')}</select>
-    <select id="iarmor" aria-label="방어구 종류"><option value="">모든 종류</option>${['천','가죽','사슬','판금','방어구 아님','미확인'].filter(s=>all.some(i=>armorCat(i.armor)===s)).map(s=>`<option ${S.o.armor===s?'selected':''}>${s}</option>`).join('')}</select>
+    <label><input type="checkbox" id="iwear" ${S.o.wear?'checked':''}> 내 직업 착용 가능한 것만 (일반 규칙, 참고용)</label>
+    <label><input type="checkbox" id="irec" ${S.o.rec?'checked':''}> wowf BiS에 오른 것만</label>
     <label><input type="checkbox" id="iup" ${S.o.up?'checked':''}> 개방 예정 던전 포함</label>
-    <label><input type="checkbox" id="imine" ${S.o.mine?'checked':''}> 내 레벨까지만</label></div>
+    <label><input type="checkbox" id="imine" ${S.o.mine?'checked':''}> 내 레벨 착용 가능만</label></div>
   <div id="ilist"></div>`;
 }
+function autoDg(){const l=S.level,ds=(LT.d||[]).filter(d=>!d.up).sort((a,b)=>a.lo-b.lo);const inl=ds.filter(d=>l>=d.lo&&l<=d.hi);if(inl.length)return inl[inl.length-1].s;const bel=ds.filter(d=>d.lo<=l);return (bel.length?bel[bel.length-1]:ds[0]||{}).s||''}
+function effDg(){return S.o.dg==='__all'?'':(S.o.dg||autoDg())}
 function itemsList(){
-  const l=S.level,q=S.o.q.trim().toLowerCase();
-  let list=D().items.filter(i=>(S.o.dg?i.dungeon===S.o.dg:(S.o.up||!isUp(i.dungeon)))&&(!S.o.slot||i.slot===S.o.slot)&&(!S.o.armor||armorCat(i.armor)===S.o.armor)&&(!S.o.mine||!i.level||i.level<=l)
-    );
-  list=list.slice().sort((a,b)=>(a.level||99)-(b.level||99));
-  const hidden=D().items.filter(i=>isUp(i.dungeon)).length;
-  $('#ilist').innerHTML=`<div class="muted" style="margin-bottom:8px">${list.length}개 표시${S.o.up?'':` · 개방 예정 던전 ${hidden}개는 숨김`}</div>
-  <div class="list">${list.length?list.map(i=>{const up=isUp(i.dungeon);const boss=String(i.drop).includes(':')?i.drop.split(':').slice(1).join(':').trim():i.drop;const cat=armorCat(i.armor);
-    return `<div class="item ${up?'up':''}"><div class="lv">${i.level?'Lv '+i.level:'—'}</div>
-      <div class="nm">${i.ko?esc(i.ko)+' <span class="en">'+esc(i.en)+'</span>':esc(i.en)}</div>
-      <div class="meta"><span class="chip">${esc(i.slot)}</span><span class="chip ${cat==='천'?'acc':cat==='가죽'?'warn':''}">${esc(i.armor)}</span><span class="chip ${i.faction==='양 진영'?'':'ok'}">${esc(i.faction)}</span></div>
-      <div class="meta"><span>${esc(i.dungeon)}</span>${boss?'<span>· '+esc(boss)+'</span>':''}</div>
-      ${i.memo?`<div class="meta" style="grid-column:2">${esc(i.memo)}</div>`:''}</div>`}).join(''):'<div class="empty">조건에 맞는 아이템이 없습니다.</div>'}</div>`;
+  if(!LT||!IT||!$('#ilist'))return;
+  const l=S.level,role=curRole();
+  let ds=(LT.d||[]).slice().sort((a,b)=>a.lo-b.lo);
+  const eg=effDg();if(eg)ds=ds.filter(d=>d.s===eg);else if(!S.o.up)ds=ds.filter(d=>!d.up);
+  let n=0,html='';
+  ds.forEach(d=>{
+    let list=d.ids.map(i=>IT[i]).filter(Boolean);
+    if(S.o.wear)list=list.filter(wearable);
+    if(S.o.slot)list=list.filter(i=>i.sl===S.o.slot);
+    if(S.o.mine)list=list.filter(i=>!i.rl||i.rl<=l);
+    if(S.o.rec)list=list.filter(i=>bisOf(i).some(x=>x[0]===role));
+    list.sort((a,b)=>(b.il||0)-(a.il||0));
+    if(!list.length)return;n+=list.length;
+    html+=`<h3 style="margin:16px 0 6px">${esc(d.n)} <span class="chip">${d.lo}–${d.hi}</span>${d.up?' <span class="chip warn">개방 예정</span>':''} <span class="chip">${list.length}개</span> <a href="${WOWF}/dungeons/${d.s}" target="_blank" rel="noopener" style="font-size:13px">wowf ↗</a></h3>
+      <div class="list">${list.map(i=>itemRow(i,i.bn&&i.bn!=='$undefined'?`<span class="chip">${esc(i.bn)}</span>`:'')).join('')}</div>`;
+  });
+  $('#ilist').innerHTML=`<div class="muted" style="margin:8px 0">${n}개 표시 · BiS 기준: ${esc(spName(role))}</div>`+(html||'<div class="empty">조건에 맞는 아이템이 없습니다.</div>');
 }
-function items(){return itemsToolbar()}
 
-
+/* ----- 던전 퀘스트 ----- */
+function qName(id){const q=Q2.q[id];return q?q.n:('퀘스트 #'+id)}
+function pl(p){if(!p)return '';return esc(p[0])+(p[1]?` <span class="muted">&lt;${esc(p[1])}&gt;</span>`:'')+(p[2]?` <span class="mono muted">(${esc(p[2])}${p[3]!=null?' '+p[3]+', '+p[4]:''})</span>`:'')}
+function questIn(q){return (q.st&&q.st.do||[]).some(b=>b.p.some(p=>p[5]))}
 function allq(){
-  const allDs=DQ.dungeons,lvNow=S.level;
-  const ds=S.o.dqall?allDs:allDs.filter(d=>(d.min||1)<=lvNow);
-  if(S.o.dq!=='all'&&!ds.some(d=>d.id===S.o.dq)&&ds.length)S.o.dq=ds[0].id;
-  const sel=ds.find(d=>d.id===S.o.dq)||ds[0]||allDs[0];
-  const q=S.o.dqq.trim().toLowerCase(),mode=S.o.dqm||'in';
-  const list=S.o.dq==='all'?ds:[sel];
-  const lv=r=>{const m=String(r[1]).match(/\d+/);return m?+m[0]:999};
-  const card=r=>`<div class="card" style="margin-top:8px"><div class="row"><strong>${esc(r[0])}</strong><span class="chip">Lv ${esc(r[1])}</span></div>
-    <div class="meta"><b>받는 곳</b> ${esc(r[2])}</div>
-    <div class="meta"><b>선행</b> ${/^(없음|-)/.test(r[3])?esc(r[3]):'<span class="chip warn wrap">'+esc(r[3])+'</span>'}</div>
-    <div class="meta"><b>목표</b> ${esc(r[4])}</div>
-    <div class="meta"><b>완료</b> ${esc(r[5])}</div>
-    ${r[6]?`<div class="meta muted">${esc(r[6])}</div>`:''}
-    <div class="meta"><a href="https://wowf.io/ko/quests" target="_blank" rel="noopener">wowf에서 "${esc(r[0])}" 검색 ↗</a> <span class="muted">(한글명·좌표·보상)</span></div></div>`;
-  const mini=r=>`<li><b>${esc(r[0])}</b> <span class="muted">Lv ${esc(r[1])} · ${esc(r[2])} · 선행: ${esc(r[3])} · ${esc(r[4])}</span></li>`;
-  const hit=r=>!q||r.join(' ').toLowerCase().includes(q);
-  const body=list.map(d=>{
-    const all=d.q.filter(hit).slice().sort((a,b)=>lv(a)-lv(b));
-    const ins=all.filter(r=>r[7]==='in'),outs=all.filter(r=>r[7]==='out'),unk=all.filter(r=>r[7]==='unk');
-    const main=mode==='in'?ins:mode==='out'?outs:all;
-    if(!all.length)return '';
-    const fold=(t,arr)=>arr.length?`<details style="margin-top:10px"><summary style="cursor:pointer;padding:8px 0"><b>${t}</b> <span class="chip">${arr.length}개</span></summary><ul style="margin:4px 0 0;padding-left:18px;line-height:1.6">${arr.map(mini).join('')}</ul></details>`:'';
-    return `<h3 style="margin:18px 0 4px">${esc(d.name)} ${d.range?`<span class="chip">Lv ${d.range}</span> `:''}<span class="chip ok">인던 ${ins.length}</span> <span class="chip">밖 ${outs.length}</span>${unk.length?` <span class="chip warn">확인 필요 ${unk.length}</span>`:''}</h3>
-      ${main.map(card).join('')||'<div class="empty">이 구분에 해당하는 퀘스트가 없습니다.</div>'}
-      ${mode==='in'?fold('밖에서 먼저 해야 하는 선행·연계 단계',outs)+fold('던전 안/밖 구분이 확인되지 않은 퀘스트',unk):''}`}).join('')||'<div class="empty">검색 결과가 없습니다.</div>';
+  if(!Q2)return '<div class="empty">불러오는 중…</div>';
+  const ds=(Q2.d||[]).slice().sort((a,b)=>a.lo-b.lo),lv=S.level;
+  const vis=S.o.dqall?ds:ds.filter(d=>d.lo<=lv);
+  if(S.o.dq2!=='all'&&!vis.some(d=>d.s===S.o.dq2)&&vis.length){const c=vis.filter(d=>d.lo<=lv);S.o.dq2=(c.length?c[c.length-1]:vis[0]).s}
+  const d=vis.find(x=>x.s===S.o.dq2)||vis[0];
+  const mode=S.o.dqm||'all',q=(S.o.dqq||'').trim().toLowerCase(),role=curRole();
   const seg=(v,t)=>`<button type="button" data-dqm="${v}" aria-pressed="${mode===v}">${t}</button>`;
-  return `<div class="banner">선행 조건은 외부 가이드 기준이라 게임 내 실제와 다를 수 있습니다.</div>
-  <div class="row" style="margin:12px 0"><div class="seg">${seg('in','인던 퀘스트')}${seg('out','밖 단계')}${seg('all','전체')}</div></div>
-  <div class="row" style="margin:12px 0"><label style="font-size:14px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="dqall" ${S.o.dqall?'checked':''}> 내 레벨(${lvNow})에 아직 못 들어가는 던전도 보기</label></div>
-  <div class="row" style="margin:12px 0"><select id="dqsel" aria-label="던전 선택">${ds.map(d=>`<option value="${d.id}" ${d.id===S.o.dq?'selected':''}>${esc(d.name)}</option>`).join('')}<option value="all" ${S.o.dq==='all'?'selected':''}>전체 보기</option></select>
-  <input id="dqq" type="search" placeholder="퀘스트·NPC 검색" value="${esc(S.o.dqq)}" style="flex:1;min-width:140px"></div>
-  ${body}
-`;
+  let body='';
+  if(d){
+    const list=(S.o.dq2==='all'?vis:[d]);
+    list.forEach(dd=>{
+      let qs=dd.q.map(i=>Q2.q[i]).filter(Boolean);
+      if(mode==='in')qs=qs.filter(questIn);else if(mode==='out')qs=qs.filter(x=>!questIn(x));
+      if(q)qs=qs.filter(x=>(x.n+' '+x.e+' '+JSON.stringify(x.st)).toLowerCase().includes(q));
+      qs.sort((a,b)=>a.rl-b.rl||a.lv-b.lv);
+      body+=`<h3 style="margin:16px 0 6px">${esc(dd.n)} <span class="chip">${dd.lo}–${dd.hi}</span> <span class="chip">${qs.length}개</span> <a href="${WOWF}/dungeons/${dd.s}/quests" target="_blank" rel="noopener" style="font-size:13px">wowf ↗</a></h3>`+
+      (qs.map(questCard).join('')||'<div class="empty">조건에 맞는 퀘스트가 없습니다.</div>');
+    });
+  }
+  return `<div class="banner">wowf.io 던전 퀘스트 기준 한글 이름입니다. 퀘스트를 눌러 펼치면 받는 곳, 진행 방법, 선행·후속 연계, 보상이 나옵니다(★는 wowf BiS 기준). 내 레벨(${lv})에 들어갈 수 있는 던전(wowf 권장 레벨 하한 기준)만 보여 줍니다.</div>
+  <div class="row" style="margin:12px 0"><div class="seg">${seg('all','전체')}${seg('in','던전 안 진행')}${seg('out','던전 밖 진행')}</div></div>
+  <div class="row" style="margin:12px 0"><label style="font-size:14px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="dqall" ${S.o.dqall?'checked':''}> 아직 못 들어가는 던전도 보기</label></div>
+  <div class="row" style="margin:12px 0"><select id="dqsel" aria-label="던전 선택">${vis.map(x=>`<option value="${x.s}" ${x.s===S.o.dq2?'selected':''}>${esc(x.n)} (${x.lo}–${x.hi}${x.up?' · 개방 예정':''})</option>`).join('')}<option value="all" ${S.o.dq2==='all'?'selected':''}>전체 보기</option></select>
+  <input id="dqq" type="search" placeholder="퀘스트·NPC 검색" value="${esc(S.o.dqq||'')}" style="flex:1;min-width:140px"></div>
+  ${body||'<div class="empty">표시할 던전이 없습니다.</div>'}`;
 }
+function questCard(q){
+  const role=curRole();
+  const rewards=(q.ch||[]).map(c=>IT[c[0]]).filter(Boolean);
+  const best=rewards.filter(i=>bisOf(i).some(x=>x[0]===role));
+  const succ=Object.values(Q2.q).filter(o=>(o.rq||[]).some(r=>(typeof r==='object'?r.id:r)===q.id));
+  const rq=(q.rq||[]).map(r=>typeof r==='object'?(r.name||qName(r.id)):qName(r));
+  const start=(q.st&&q.st.start||[]).flatMap(b=>b.p),end=(q.st&&q.st.end||[]).flatMap(b=>b.p);
+  const doing=(q.st&&q.st.do||[]).map(b=>b.l||b.p.map(p=>p[0]).join(', ')).filter(Boolean);
+  return `<details class="dg" style="margin-top:8px"><summary><span class="nm">${esc(q.n)}</span><span class="chip mono">Lv ${q.lv}</span><span class="chip mono">${q.rl}부터</span>${questIn(q)?'<span class="chip ok">던전 안</span>':'<span class="chip">던전 밖</span>'}${best.length?'<span class="chip ok">★ BiS 보상</span>':''}${(q.rq||[]).length?'<span class="chip warn">연계</span>':''}</summary>
+    <div style="padding:6px 14px 12px;display:flex;flex-direction:column;gap:6px">
+      <div class="meta muted">${esc(q.e)}${q.z?' · '+esc(q.z):''}</div>
+      <div class="meta"><b>받는 곳</b> ${start.map(pl).join(' / ')||'-'}</div>
+      <div class="meta"><b>진행 방법</b> ${esc(q.ob||'-')}</div>
+      ${doing.length?`<div class="meta"><b>목표 대상</b> ${esc(doing.join(' · '))}</div>`:''}
+      <div class="meta"><b>완료 NPC</b> ${end.map(pl).join(' / ')||'-'}</div>
+      ${rq.length?`<div class="meta"><b>선행 퀘스트</b> ${rq.map(esc).join(' → ')}</div>`:''}
+      ${succ.length?`<div class="meta"><b>이어지는 퀘스트</b> ${succ.map(o=>esc(o.n)).join(' / ')}</div>`:''}
+      ${rewards.length?`<div class="meta"><b>선택 보상</b></div><div class="list" style="margin-top:2px">${rewards.map(i=>itemRow(i,'')).join('')}</div>`:'<div class="meta"><b>보상</b> 선택 보상 없음</div>'}
+      ${(q.rp||[]).length?`<div class="meta"><b>평판</b> ${q.rp.map(r=>esc(r[0])+' +'+r[1]).join(' · ')}</div>`:''}
+      <div class="meta"><a href="${WOWF}/quests/${q.id}" target="_blank" rel="noopener">wowf에서 보기 ↗</a></div>
+    </div></details>`;
+}
+
 function spk(){try{return JSON.parse(store.get('spk')||'{}')}catch(e){return {}}}
 function krName(en){const u=spk();return (u[en]!=null&&u[en]!=='')?u[en]:(MC.ko_guess||{})[en]||''}
 function krText(x){
@@ -452,17 +542,19 @@ function zones(){
   }
   return out;
 }
+const SPN={'arms':'무기','fury':'분노','protection':'방어','holy':'신성','retribution':'징벌','beast-mastery':'야수','marksmanship':'사격','survival':'생존','assassination':'암살','combat':'전투','subtlety':'잠행','discipline':'수양','shadow':'암흑','enhancement':'고양','elemental':'정기','restoration':'회복','arcane':'비전','fire':'화염','frost':'냉기','affliction':'고통','demonology':'악마','destruction':'파괴','balance':'조화','feral-dps':'야성 딜러','feral-tank':'야성 탱커'};
 function must(){
-  const l=S.level,cn=D().name,rows=((MH.classes||{})[S.cls]||[]).slice().sort((a,b)=>a.lv-b.lv);
-  const show=rows.filter(r=>S.o.mall||r.lv<=l+3);
-  const card=r=>`<div class="card" style="margin-top:8px"><div class="row"><strong>${esc(r.q)}</strong><span class="chip">퀘 ${r.lv}</span>${r.lv>l?'<span class="chip warn">아직 이른 레벨</span>':''}</div>
-    <div class="meta"><b>받는 곳</b> ${esc(r.where||'')}</div>${r.chain?`<div class="meta"><b>연계</b> ${esc(r.chain)}</div>`:''}
-    <div class="meta"><b>보상</b> ${(r.rewards||[]).map(x=>esc(x)).join(' / ')}</div>
-    <div class="meta"><b>왜 필수?</b> ${esc(r.why||'')}</div>
-    ${r.id?`<div class="meta"><a href="https://wowf.io/ko/quests/${r.id}" target="_blank" rel="noopener">wowf에서 보기 ↗</a></div>`:''}</div>`;
-  return `
-  <div class="row" style="margin:12px 0"><label style="font-size:14px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="mall" ${S.o.mall?'checked':''}> 높은 레벨 퀘스트도 보기</label></div>
-  ${show.map(card).join('')||`<div class="empty">${rows.length?'지금 레벨에 해당하는 항목이 없습니다.':'아직 이 직업의 목록을 채우지 못했습니다. wowf 퀘스트 보상 자료로 채우는 중입니다.'}<br><a href="https://wowf.io/ko/quests" target="_blank" rel="noopener">wowf 퀘스트 도감 ↗</a></div>`}`;
+  if(!MH||!Q2)return '<div class="empty">불러오는 중…</div>';
+  const l=S.level,cn=D().name,rows=((MH.classes||{})[S.cls]||[]).map(r=>({r,q:Q2.q[r.q]})).filter(x=>x.q);
+  rows.sort((a,b)=>a.q.rl-b.q.rl||a.q.lv-b.q.lv);
+  const show=rows.filter(x=>S.o.mall||x.q.rl<=l+3);
+  const card=x=>{
+    const its=x.r.it.map(i=>{const best=Math.min(...i.sp.map(s=>s[1]));const sp=i.sp.map(s=>(SPN[s[0].split('/')[1]]||s[0])+' '+(s[1]+1)+'순위').join(' · ');
+      return `<div class="meta"><b style="color:${best===0?'var(--ok)':'inherit'}">${best===0?'★ ':''}${esc(i.n)}</b> <span class="chip">${esc(i.slot||'')}</span> <span class="muted">${esc(sp)}</span></div>`}).join('');
+    return `<div style="margin-top:8px"><div class="card" style="padding:10px 14px"><div class="meta"><b>wowf BiS에 오른 보상</b></div>${its}</div>${questCard(x.q)}</div>`};
+  return `<div class="banner">${esc(cn)} wowf BiS(부위별 순위)에 오른 아이템 중 퀘스트 보상으로 얻는 것만 모았습니다. ★는 해당 부위 1순위입니다. 퀘스트를 눌러 펼치면 받는 곳, 진행 방법, 연계, 보상이 나옵니다. 내 레벨(${l})보다 3레벨 이내까지 보여 줍니다.</div>
+  <div class="row" style="margin:12px 0"><label style="font-size:14px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="mall" ${S.o.mall?'checked':''}> 높은 레벨 퀘스트도 보기 (${rows.length}개)</label></div>
+  ${show.map(card).join('')||`<div class="empty">${rows.length?'지금 레벨에 해당하는 퀘스트가 없습니다. 위 체크로 전체를 볼 수 있습니다.':'이 직업의 목록이 없습니다.'}<br><a href="${WOWF}/bis/${S.cls}" target="_blank" rel="noopener">wowf BiS ↗</a></div>`}`;
 }
 function macros(){
   const mine=(MC.classes[S.cls]||[]),cn=D().name;
@@ -505,12 +597,13 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   const id=e.target.id;
-  if(id==='dqsel'){S.o.dq=e.target.value;render()}
+  if(id==='dqsel'){S.o.dq2=e.target.value;render()}
+  else if(id==='iwear'){S.o.wear=e.target.checked;itemsList()}
+  else if(id==='irec'){S.o.rec=e.target.checked;itemsList()}
   else if(id==='mall'){S.o.mall=e.target.checked;render()}
   else if(id==='dqall'){S.o.dqall=e.target.checked;render()}
   else if(id==='idg'){S.o.dg=e.target.value;itemsList()}
   else if(id==='islot'){S.o.slot=e.target.value;itemsList()}
-  else if(id==='iarmor'){S.o.armor=e.target.value;itemsList()}
   else if(id==='iup'){S.o.up=e.target.checked;itemsList()}
   else if(id==='imine'){S.o.mine=e.target.checked;itemsList()}
   else if(id==='qup'){S.o.qup=e.target.checked;render()}
