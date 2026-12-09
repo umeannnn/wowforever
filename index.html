@@ -268,14 +268,15 @@ const WOWD='https://wowf.io/ko/dungeons/';
 function dgTimeline(l){
   const all=(DQ.dungeons||[]).map(d=>{const r=parseRange(d.range)||[d.min||1,d.min||1];return{...d,a:r[0],b:r[1]}}).sort((x,y)=>x.a-y.a||x.b-y.b);
   const now=all.filter(d=>l>=d.a&&l<=d.b),soon=all.filter(d=>d.a>l&&d.a<=l+5),past=all.filter(d=>d.b<l&&d.b>=l-4);
-  const row=(d,tag)=>`<div class="row" style="gap:8px;flex-wrap:wrap"><a href="${WOWD+esc(d.id)}" target="_blank" rel="noopener"><b>${esc(d.name)}</b></a><span class="chip mono">Lv ${esc(d.range)}</span>${tag||''}<span class="muted">퀘스트 ${(d.q||[]).length}개</span></div>`;
+  const WING=[['graveyard','묘지'],['library','도서관'],['armory','무기고'],['cathedral','대성당']];
+  const row=(d,tag)=>`<div class="row" style="gap:8px;flex-wrap:wrap">${d.id==='scarlet-monastery'?`<b>${esc(d.name)}</b>`:`<a href="${WOWD+esc(d.id)}/quests" target="_blank" rel="noopener"><b>${esc(d.name)}</b></a>`}<span class="chip mono">Lv ${esc(d.range)}</span>${tag||''}<span class="muted">퀘스트 ${(d.q||[]).length}개</span>${d.id==='scarlet-monastery'?'<span class="muted">wowf 퀘스트:</span>'+WING.map(w=>`<a class="chip" href="${WOWD}scarlet-monastery-${w[0]}/quests" target="_blank" rel="noopener">${w[1]}</a>`).join(''):''}</div>`;
   const sm=all.some(d=>d.id==='scarlet-monastery')&&[...now,...soon,...past].some(d=>d.id==='scarlet-monastery');
   return `<section class="card stack"><h3>레벨별 던전 · Lv ${l}</h3>
     ${now.length?`<div class="k">지금 레벨에 맞음</div>`+now.map(d=>row(d,'<span class="chip ok">지금</span>')).join(''):'<div class="muted">지금 레벨 범위에 맞는 던전이 없습니다.</div>'}
     ${soon.length?`<div class="k">곧 갈 수 있음 (5레벨 이내)</div>`+soon.map(d=>row(d,'<span class="chip">+'+(d.a-l)+'레벨</span>')).join(''):''}
     ${past.length?`<div class="k">레벨이 넘어선 던전 (퀘스트·아이템용)</div>`+past.map(d=>row(d,'')).join(''):''}
     ${sm?'<div class="muted" style="font-size:13px">붉은십자군 수도원은 묘지·도서관·무기고·대성당 4개 윙입니다. 윙별 권장 레벨은 wowf 던전 페이지에서 확인하세요(자료 보강 예정).</div>':''}
-    <div class="muted" style="font-size:13px">범위는 wowf 던전 퀘스트 자료 기준이며, 이름을 누르면 wowf 던전 페이지가 열립니다. 전체 목록은 “던전 퀘스트”·“던전 아이템” 탭에서 볼 수 있습니다.</div></section>`;
+    <div class="muted" style="font-size:13px">범위는 wowf 던전 퀘스트 자료 기준이며, 이름을 누르면 wowf의 해당 던전 퀘스트 페이지가 열립니다. 전체 목록은 “던전 퀘스트”·“던전 아이템” 탭에서 볼 수 있습니다.</div></section>`;
 }
 function overview(){
   const l=S.level,g=phaseFor(l),b=D().builds.find(x=>x.id===S.build);
